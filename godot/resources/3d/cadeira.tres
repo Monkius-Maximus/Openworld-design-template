@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="Placeable3D" load_steps=3 format=3 uid="uid://b3drcadeira"]
+
+[ext_resource type="Script" path="res://src/game/Placeable3D.cs" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/objects3d/cadeira.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_script")
+Id = "cadeira"
+DisplayName = "Cadeira"
+Scene = ExtResource("2_scene")
+FootprintSize = Vector2i(1, 1)

@@ -2,7 +2,11 @@
 
 Decisão de base para dimensionar arte, UI e células. Fecha a dívida técnica de
 o projeto não ter seção `[display]` — até então rodava no default da Godot
-(1152×648, stretch `disabled`), o que deixava escala de UI e de mundo indefinidas.
+(1152×648, stretch `disabled`), ou seja escala de UI e de mundo eram acidente,
+não escolha.
+
+**Trilha ativa: 3D.** O modo 2D isométrico (`Main.tscn`) fica estacionado; ver
+o fim deste documento.
 
 ## Dados que embasam (Steam Hardware Survey, junho/2026)
 
@@ -12,55 +16,90 @@ o projeto não ter seção `[display]` — até então rodava no default da Godo
 | 2560×1440          | 19,9% | 16:9      |
 | 3840×2160 (4K)     | 4,5%  | 16:9      |
 
-**~75% do público está em 16:9**, e 1080p sozinho é maioria absoluta. As três
-resoluções dominantes são múltiplos exatos entre si (1440p = 1080p × 1,333;
-4K = 1080p × 2), então uma base 1080p sobe para todas sem matemática torta.
+**~75% do público está em 16:9**, e 1080p sozinho é maioria absoluta.
 
-## Decisão
+## Viewport e escala de UI
 
 | Item | Valor | Por quê |
 |------|-------|---------|
-| Viewport base | **1920×1080** | Casa a resolução da maioria; 1:1 sem escala no caso mais comum |
-| Janela (dev) | 1280×720 | Cabe em monitor de trabalho sem sair do 16:9 |
-| `stretch/mode` | `canvas_items` | Escala UI e mundo juntos, mantendo vetores/fontes nítidos |
+| Viewport base | **1280×720** | 16:9; escala em múltiplo **exato** para as três dominantes: ×1,5 (1080p), ×2 (1440p), ×3 (4K) |
+| `stretch/mode` | `canvas_items` | Escala UI e mundo juntos; a Godot re-rasteriza fonte, então texto fica nítido |
 | `stretch/aspect` | `expand` | Em 16:10 e ultrawide mostra **mais mundo** em vez de barra preta |
-| Célula (2D) | **128×64 px** (2:1) | ~15 células na largura em 1080p — leitura tipo The Sims 2 |
-| Célula (3D) | **1 unidade = 1 m** | `BuildController3D` já usa célula unitária; 1 célula ≙ 1 m nos dois modos |
 
-### Por que 1080p base e não 640×360 (pixel-perfect)
+### Por que 720p e não 1080p como base
 
-640×360 escalaria em inteiro para 1080p (×3), 1440p (×4) e 4K (×6) — ideal para
-pixel art. Foi descartado por dois motivos concretos:
+A primeira versão desta decisão fixou 1920×1080. Estava errado: o HUD de
+`World3D.tscn` já estava autorado com extensão máxima **x=1136, y=636** — ou
+seja, contra o default de 1152×648 da Godot. Numa base de 1920×1080 a paleta de
+construção ficaria flutuando a ~59% da largura em vez de colada à direita.
 
-1. **A UI existente já é 1080p.** O `CurrencyPanel` está autorado em
-   `176..640 × 16..420` — precisa de 420 px lógicos de altura. Num canvas de
-   360 px ele literalmente não cabe. Rebasear significaria reescrever todo
-   offset de UI já feito.
-2. **Sim-game é denso em texto.** Nomes, dinheiro, barras de relacionamento,
-   painel de mercado. 640×360 dá pouquíssimo espaço para esse tipo de HUD.
+720p é a menor base 16:9 padrão que acomoda esse HUD **e** escala em múltiplo
+inteiro para 1080p/1440p/4K. Base menor também significa UI proporcionalmente
+maior, o que ajuda num jogo denso em texto.
 
-O custo é abrir mão de nitidez pixel-perfect: a arte deve ser **ilustrada/escalável**,
-não pixel art estrita. Se a direção de arte virar pixel art, esta decisão precisa
-ser revista — é o único gatilho que a invalida.
+A causa raiz era pior que a base errada: o HUD posicionava por **offset cru**.
+Foi convertido para **âncoras** (paleta ancorada à direita, log e prompt ao
+fundo, status esticando), então agora o layout sobrevive a qualquer base.
 
-## Contrato de arte (2D)
+## Escala de mundo (3D)
 
-| Asset | Dimensão | Regra |
-|-------|----------|-------|
-| Piso (tile) | **128×64** | Losango tocando os 4 pontos médios; **cantos transparentes** (canto opaco vaza no vizinho) |
-| Objeto 1 célula | base **128** de largura | Altura livre |
-| Objeto N células | base **128 × N** | Largura acompanha o footprint na direção |
-| Direções | **4 texturas** | Ordem `Deg0, Deg90, Deg180, Deg270` |
-| Origem do sprite | **centro da base** | `centered = false`, `offset = (-largura/2, -altura)` |
+| Item | Valor |
+|------|-------|
+| Unidade | **1 unidade Godot = 1 metro** |
+| Célula de construção | **1 m × 1 m** no plano XZ |
+| Altura humana | **1,8 m** (cápsula do Player: raio 0,35, altura 1,8) |
+| Câmera | Ortográfica, pitch **40°**, yaw em passos de 45° (Q/E) |
+| `Camera3D.size` | Extensão **vertical visível em metros**; default **14**, zoom 6–28 (`MovementThresholds`) |
 
-Para 4K com nitidez real, autorar a fonte em **2×** (piso 256×128) e deixar a
-Godot reduzir — reduzir preserva qualidade, ampliar não.
+`size = 14` em 16:9 dá **~24,9 m × 14 m visíveis** — cerca de 25×14 células no
+zoom padrão. No zoom máximo de aproximação (`size = 6`): ~10,7 m de largura.
 
-O código lê `TileSet.TileSize` em runtime (`BuildController`, `BuildGridOverlay`),
-então trocar a dimensão da célula não exige mudar C#: basta o `.tres` e a arte.
+## Contrato de arte (3D)
 
-## Escala humana
+| Item | Regra |
+|------|-------|
+| Formato | **glTF 2.0 (`.glb`)**, Y-up, exportado em metros (1 unidade = 1 m) |
+| Origem | **Centro do footprint**, apoiada em **Y = 0** (o objeto nasce no chão) |
+| Frente | **−Z** (convenção Godot); rotação só em Y, passos de 90° |
+| Tamanho | Footprint N×M células → até **N × M metros**; usar recuo de ~0,92 por célula para folga visual entre vizinhos |
+| Raiz da cena | **`PlacedObject3D`** (`StaticBody3D`) com `MeshInstance3D` + `CollisionShape3D` — colisão é obrigatória, o jogador colide com o que constrói |
 
-Com célula de 128×64 (≙ 1 m), uma pessoa fica em torno de **40×110 px** — ocupa
-menos de uma célula na base e ~1,7 célula em altura. É a referência para
-dimensionar personagens e mobília.
+### Orçamento de textura (derivado da câmera, não do chute)
+
+Densidade de texel na tela, por metro de mundo:
+
+| Zoom | 1080p | 1440p | 4K |
+|------|-------|-------|-----|
+| Padrão (`size` 14) | 77 px/m | 103 px/m | 154 px/m |
+| Máx. aproximação (`size` 6) | 180 px/m | 240 px/m | 360 px/m |
+
+Logo: **256×256 por m² como padrão**, **512×512 por m² como teto** para objeto
+de destaque. Acima disso é VRAM jogada fora — nem no 4K com zoom máximo a tela
+resolve mais que ~360 px/m. Pela mesma razão a malha de mobília deve ficar na
+casa de centenas a ~2 mil triângulos.
+
+## Como adicionar um objeto ao catálogo
+
+1. Modelar com origem no centro da base, frente para −Z, em metros.
+2. Criar uma cena com raiz `PlacedObject3D` (`StaticBody3D` + script), com a
+   malha e o `CollisionShape3D`.
+3. Criar um `Placeable3D` (`.tres`) apontando `Scene` para essa cena e
+   `FootprintSize` em células.
+4. Adicionar o `.tres` ao `Catalog` do `BuildController3D` em `World3D.tscn`.
+
+Nada de C# muda — o catálogo é dado, não código. Os placeholders em
+`scenes/objects3d/` são caixas e existem só para marcar onde a arte entra.
+
+## Trilha 2D (estacionada)
+
+`Main.tscn` e o `BuildController` 2D continuam no repositório e funcionais, mas
+não são mais o `main_scene`. Se forem retomados, o contrato era: célula 128×64
+(2:1), piso em losango com cantos transparentes, objeto com base de 128 px por
+célula e **4 texturas direcionais** (girar sprite iso entorta a perspectiva).
+
+Em 3D esse problema não existe: girar o nó em Y é a rotação correta, então
+`PlacedObject3D` não tem variante por direção.
+
+Os dois modos compartilham `BuildSystem.Core` (`PlacementGrid`, `Footprint`,
+`GridCoord`, `PlacementRotation`) sem alteração — o núcleo sem Godot é o que
+permitiu portar a lógica de ocupação para 3D de graça.

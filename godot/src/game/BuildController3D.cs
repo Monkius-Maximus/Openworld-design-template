@@ -21,24 +21,18 @@ public partial class BuildController3D : Node
     /// <summary>Contêiner (no HUD) que recebe os botões do catálogo.</summary>
     [Export] public Control Palette { get; set; } = null!;
 
+    /// <summary>Catálogo de construção. A arte real entra nas cenas dos Placeable3D.</summary>
+    [Export] public Godot.Collections.Array<Placeable3D> Catalog { get; set; } = null!;
+
     public bool BuildModeActive { get; private set; }
 
     /// <summary>Desligado pelo GameManager enquanto menus estão abertos.</summary>
     public bool InputEnabled { get; set; } = true;
 
-    private sealed record BuildItem(string Id, string DisplayName, Vector2I Footprint, Color Color, float Height);
-
-    private static readonly BuildItem[] Catalog =
-    {
-        new("mesa", "Mesa (2x1)", new Vector2I(2, 1), new Color(0.55f, 0.36f, 0.2f), 0.75f),
-        new("cadeira", "Cadeira", new Vector2I(1, 1), new Color(0.85f, 0.55f, 0.25f), 0.45f),
-        new("caixa", "Caixa", new Vector2I(1, 1), new Color(0.6f, 0.6f, 0.62f), 1.0f),
-    };
-
     private readonly PlacementGrid _grid = new();
     private readonly Dictionary<Guid, Node3D> _objects = new();
 
-    private BuildItem? _active;
+    private Placeable3D? _active;
     private Footprint? _footprint;
     private PlacementRotation _rotation = PlacementRotation.Deg0;
     private bool _demolish;
@@ -52,6 +46,7 @@ public partial class BuildController3D : Node
     {
         if (ObjectsRoot is null) throw new InvalidOperationException($"{nameof(BuildController3D)} requires {nameof(ObjectsRoot)}.");
         if (Palette is null) throw new InvalidOperationException($"{nameof(BuildController3D)} requires {nameof(Palette)}.");
+        if (Catalog is null) throw new InvalidOperationException($"{nameof(BuildController3D)} requires {nameof(Catalog)}.");
 
         BuildPaletteButtons();
         CreateCursor();
@@ -61,11 +56,10 @@ public partial class BuildController3D : Node
     private void BuildPaletteButtons()
     {
         Palette.AddChild(new Label { Text = "Construção — R gira, X demole" });
-        foreach (BuildItem item in Catalog)
+        foreach (Placeable3D item in Catalog)
         {
-            BuildItem captured = item;
-            var button = new Button { Text = captured.DisplayName };
-            button.Pressed += () => SelectItem(captured);
+            var button = new Button { Text = string.IsNullOrEmpty(item.DisplayName) ? item.Id : item.DisplayName };
+            button.Connect(BaseButton.SignalName.Pressed, Callable.From(() => SelectItem(item)));
             Palette.AddChild(button);
         }
     }
@@ -148,11 +142,11 @@ public partial class BuildController3D : Node
         }
     }
 
-    private void SelectItem(BuildItem item)
+    private void SelectItem(Placeable3D item)
     {
         _active = item;
         _demolish = false;
-        _footprint = Footprint.Rectangle(Math.Max(1, item.Footprint.X), Math.Max(1, item.Footprint.Y));
+        _footprint = Footprint.Rectangle(Math.Max(1, item.FootprintSize.X), Math.Max(1, item.FootprintSize.Y));
     }
 
     /// <summary>Célula de 1 m no plano XZ sob o cursor (raio×plano, como a mira).</summary>
@@ -189,9 +183,9 @@ public partial class BuildController3D : Node
             ? new List<GridCoord> { _hoveredCell }
             : _footprint.CellsAt(_hoveredCell, _rotation).ToList();
 
-        (Vector3 center, Vector3 size) = BoundsOf(cells, 0.08f);
+        (Vector3 center, Vector2 size) = BoundsOf(cells);
         _cursor.Position = new Vector3(center.X, 0.05f, center.Z);
-        _cursor.Scale = new Vector3(size.X, 1f, size.Z);
+        _cursor.Scale = new Vector3(size.X, 1f, size.Y);
         _cursor.Visible = true;
 
         bool valid = !_demolish && _footprint is not null && _grid.CanPlace(cells);
@@ -222,9 +216,16 @@ public partial class BuildController3D : Node
         if (!_grid.CanPlace(cells))
             return;
 
-        var id = Guid.NewGuid();
-        Node3D node = CreatePlacedNode(_active, cells);
+        PackedScene scene = _active.Scene
+            ?? throw new InvalidOperationException($"Placeable3D '{_active.Id}' has no Scene.");
+
+        var node = scene.Instantiate<PlacedObject3D>();
         ObjectsRoot.AddChild(node);
+        (Vector3 center, _) = BoundsOf(cells);
+        node.Position = center;
+        node.ApplyRotation(_rotation);
+
+        var id = Guid.NewGuid();
         _grid.Occupy(cells, id);
         _objects[id] = node;
     }
@@ -240,32 +241,8 @@ public partial class BuildController3D : Node
         _objects.Remove(objectId);
     }
 
-    /// <summary>Corpo estático com malha e colisão cobrindo as células (o player colide).</summary>
-    private static Node3D CreatePlacedNode(BuildItem item, List<GridCoord> cells)
-    {
-        (Vector3 center, Vector3 size) = BoundsOf(cells, item.Height);
-        var meshSize = new Vector3(size.X * 0.92f, item.Height, size.Z * 0.92f);
-
-        var body = new StaticBody3D { Position = center };
-        body.AddChild(new MeshInstance3D
-        {
-            Mesh = new BoxMesh
-            {
-                Size = meshSize,
-                Material = new StandardMaterial3D { AlbedoColor = item.Color },
-            },
-            Position = new Vector3(0f, item.Height / 2f, 0f),
-        });
-        body.AddChild(new CollisionShape3D
-        {
-            Shape = new BoxShape3D { Size = meshSize },
-            Position = new Vector3(0f, item.Height / 2f, 0f),
-        });
-        return body;
-    }
-
-    /// <summary>Centro e extensão (em células → metros) do retângulo ocupado.</summary>
-    private static (Vector3 Center, Vector3 Size) BoundsOf(IReadOnlyCollection<GridCoord> cells, float height)
+    /// <summary>Centro (apoiado em Y=0) e extensão XZ em metros do retângulo ocupado.</summary>
+    private static (Vector3 Center, Vector2 Size) BoundsOf(IReadOnlyCollection<GridCoord> cells)
     {
         int minX = cells.Min(c => c.X);
         int maxX = cells.Max(c => c.X);
@@ -274,7 +251,6 @@ public partial class BuildController3D : Node
 
         int width = maxX - minX + 1;
         int depth = maxZ - minZ + 1;
-        var center = new Vector3(minX + width / 2f, 0f, minZ + depth / 2f);
-        return (center, new Vector3(width, height, depth));
+        return (new Vector3(minX + width / 2f, 0f, minZ + depth / 2f), new Vector2(width, depth));
     }
 }

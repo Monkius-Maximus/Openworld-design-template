@@ -9,6 +9,9 @@
 [ext_resource type="Script" path="res://src/game/GameManager.cs" id="7_gm"]
 [ext_resource type="Script" path="res://src/MarketController.cs" id="8_mktc"]
 [ext_resource type="Script" path="res://src/CurrencyManagerPanel.cs" id="9_curp"]
+[ext_resource type="Resource" path="res://resources/3d/mesa.tres" id="10_mesa"]
+[ext_resource type="Resource" path="res://resources/3d/cadeira.tres" id="11_cadeira"]
+[ext_resource type="Resource" path="res://resources/3d/caixa.tres" id="12_caixa"]
 
 [sub_resource type="StandardMaterial3D" id="MatGround"]
 albedo_color = Color(0.36, 0.55, 0.33, 1)
@@ -238,29 +241,39 @@ PromptLabel = NodePath("PromptLabel")
 LogLabel = NodePath("LogLabel")
 
 [node name="StatusLabel" type="Label" parent="UI/Hud"]
+anchor_right = 1.0
 offset_left = 16.0
 offset_top = 8.0
-offset_right = 920.0
+offset_right = -240.0
 offset_bottom = 34.0
 
 [node name="LogLabel" type="Label" parent="UI/Hud"]
+anchor_top = 1.0
+anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = 460.0
+offset_top = -188.0
 offset_right = 640.0
-offset_bottom = 636.0
+offset_bottom = -12.0
 vertical_alignment = 2
 
 [node name="PromptLabel" type="Label" parent="UI/Hud"]
-offset_left = 430.0
-offset_top = 600.0
-offset_right = 920.0
-offset_bottom = 630.0
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -245.0
+offset_top = -48.0
+offset_right = 245.0
+offset_bottom = -18.0
+horizontal_alignment = 1
 
 [node name="BuildPalette" type="VBoxContainer" parent="UI"]
 visible = false
-offset_left = 930.0
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -222.0
 offset_top = 16.0
-offset_right = 1136.0
+offset_right = -16.0
 offset_bottom = 320.0
 
 [node name="InteractionMenu" type="PanelContainer" parent="UI"]
@@ -357,6 +370,7 @@ Panel = NodePath("../UI/CurrencyPanel")
 script = ExtResource("6_bld3d")
 ObjectsRoot = NodePath("../ObjectsRoot")
 Palette = NodePath("../UI/BuildPalette")
+Catalog = Array[Resource]([ExtResource("10_mesa"), ExtResource("11_cadeira"), ExtResource("12_caixa")])
 
 [node name="GameManager" type="Node" parent="."]
 script = ExtResource("7_gm")

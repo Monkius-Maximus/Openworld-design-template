@@ -1,0 +1,24 @@
+[gd_scene load_steps=5 format=3 uid="uid://b3dcadeira"]
+
+[ext_resource type="Script" path="res://src/game/PlacedObject3D.cs" id="1_script"]
+
+[sub_resource type="StandardMaterial3D" id="Mat"]
+albedo_color = Color(0.85, 0.55, 0.25, 1)
+
+[sub_resource type="BoxMesh" id="Mesh"]
+material = SubResource("Mat")
+size = Vector3(0.92, 0.45, 0.92)
+
+[sub_resource type="BoxShape3D" id="Shape"]
+size = Vector3(0.92, 0.45, 0.92)
+
+[node name="cadeira" type="StaticBody3D"]
+script = ExtResource("1_script")
+
+[node name="Model_PlaceholderArtHere" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.225, 0)
+mesh = SubResource("Mesh")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.225, 0)
+shape = SubResource("Shape")
