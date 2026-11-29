@@ -45,6 +45,7 @@ public sealed class CharacterTraits
     private readonly IReadOnlyList<string> _tags = Array.Empty<string>();
     private readonly IReadOnlyDictionary<string, int> _interests =
         new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+    private readonly IReadOnlyList<PersonalityTrait> _traits = Array.Empty<PersonalityTrait>();
 
     public required string Id
     {
@@ -126,6 +127,26 @@ public sealed class CharacterTraits
                 copy[topic] = level;
             }
             _interests = copy;
+        }
+    }
+
+    /// <summary>
+    /// Traços discretos (estilo The Sims 3). Opcional: o padrão é vazio, e um
+    /// personagem sem traços tem efeito neutro na carreira. Sem repetições e só
+    /// valores definidos do enum (fail-fast); a lista é copiada.
+    /// </summary>
+    public IReadOnlyList<PersonalityTrait> Traits
+    {
+        get => _traits;
+        init
+        {
+            if (value is null)
+                throw new ArgumentException("Traits cannot be null", nameof(Traits));
+            if (value.Any(t => !Enum.IsDefined(t)))
+                throw new ArgumentOutOfRangeException(nameof(Traits), "Unknown personality trait");
+            if (value.Distinct().Count() != value.Count)
+                throw new ArgumentException("Traits cannot repeat", nameof(Traits));
+            _traits = value.ToArray();
         }
     }
 }

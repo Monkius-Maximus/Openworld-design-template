@@ -17,3 +17,9 @@ public delegate void ChanceCardHandler(string characterId, ChanceCardOutcome out
 
 /// <summary>Recompensa de aspiração resgatada por um personagem.</summary>
 public delegate void AspirationRedeemedHandler(string characterId, AspirationReward reward);
+
+/// <summary>
+/// Custo de bem-estar de um dia de trabalho, vindo dos traços (positivo = desgaste,
+/// negativo = recuperação). Até o pilar de Bem-estar (T2) existir, é só emitido.
+/// </summary>
+public delegate void WellbeingDrainedHandler(string characterId, int amount);

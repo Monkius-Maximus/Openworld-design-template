@@ -91,4 +91,55 @@ public class CharacterTraitsTests
 
         Assert.Equal("Fitness", traits.TurnOns[0]);
     }
+
+    [Fact]
+    public void Personality_traits_default_to_empty()
+    {
+        Assert.Empty(Build().Traits);
+    }
+
+    [Fact]
+    public void Personality_traits_are_defensively_copied()
+    {
+        var source = new List<PersonalityTrait> { PersonalityTrait.Ambitious };
+        var traits = WithTraits(source);
+
+        source[0] = PersonalityTrait.Lazy;
+
+        Assert.Equal(PersonalityTrait.Ambitious, Assert.Single(traits.Traits));
+    }
+
+    [Fact]
+    public void Repeated_personality_trait_throws()
+    {
+        Assert.Throws<ArgumentException>(
+            () => WithTraits(new[] { PersonalityTrait.Workaholic, PersonalityTrait.Workaholic }));
+    }
+
+    [Fact]
+    public void Undefined_personality_trait_throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => WithTraits(new[] { (PersonalityTrait)999 }));
+    }
+
+    [Fact]
+    public void Null_personality_traits_throw()
+    {
+        Assert.Throws<ArgumentException>(() => WithTraits(null!));
+    }
+
+    private static CharacterTraits WithTraits(IReadOnlyList<PersonalityTrait> traits) =>
+        new()
+        {
+            Id = "alice",
+            Name = "Alice",
+            Zodiac = Zodiac.Leo,
+            Aspiration = Aspiration.Romance,
+            Personality = new Personality(5, 5, 5, 5, 5),
+            TurnOns = new[] { "Fitness", "Blond" },
+            TurnOff = "Lazy",
+            Tags = Array.Empty<string>(),
+            Traits = traits,
+        };
 }

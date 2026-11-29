@@ -41,6 +41,7 @@ românticas, como um insulto, que também ferem o romance).
 RelationshipSystem.sln
 ├── src/RelationshipSystem.Core/         # biblioteca principal
 │   ├── CharacterTraits.cs               # Zodiac, Aspiration, Personality, TurnOns/Off, Tags, Interests
+│   ├── PersonalityTrait.cs              # traços discretos (Ambitious, Workaholic…) — T1
 │   ├── RelationshipValue.cs             # Daily/Lifetime (uma trilha) + clamp, normalize, decay
 │   ├── RelationshipModifier.cs          # modificador nomeado e temporário
 │   ├── Sentiment.cs                     # sentimento persistente direcional (TS4)
@@ -83,7 +84,9 @@ RelationshipSystem.sln
 │   ├── AspirationWallet.cs / AspirationReward.cs / AspirationResolver.cs  # moeda soft (v3)
 │   ├── Aspiration/AspirationRewardCatalog.cs  # recompensas (inclui Árvore do Dinheiro) (v3)
 │   ├── Integration/PaidInteractionResolver.cs   # presentes pagos (v2)
-│   └── Integration/RelationshipEconomyBridge.cs # cliente = relacionamento; gate de amigos
+│   ├── Integration/CareerTraitCalculator.cs     # traços → odds/salário/bem-estar (T1)
+│   ├── Integration/CareerTraitWeights.cs        # pesos tunáveis dos traços (T1)
+│   └── Integration/RelationshipEconomyBridge.cs # cliente = relacionamento; gate de amigos; promoção por traço
 ├── tests/EconomySystem.Tests/           # xUnit
 ├── samples/EconomySystem.Demo/          # console: loop econômico v1–v3 ponta-a-ponta
 │

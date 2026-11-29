@@ -47,6 +47,8 @@ public static class DemoWorldFactory
             TurnOff = "Smoking",
             Tags = new[] { "Fitness" },
             Interests = new Dictionary<string, int> { ["Música"] = 8, ["Esportes"] = 7 },
+            // Traço T1: sobe mais rápido na carreira, mas cada dia de trabalho desgasta.
+            Traits = new[] { PersonalityTrait.Ambitious },
         }, PlayerHomeId);
 
         world.AddCharacter(new CharacterTraits

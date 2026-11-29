@@ -109,6 +109,44 @@ public class GameWorldTests
     }
 
     [Fact]
+    public void Trait_wage_modifier_applies_on_world_day_tick()
+    {
+        var world = new GameWorld();
+        var home = new Household { Id = "casa", Funds = new HouseholdFunds(500) };
+        world.AddHousehold(home);
+        world.AddCharacter(new RelationshipSystem.Core.CharacterTraits
+        {
+            Id = "w",
+            Name = "W",
+            Zodiac = RelationshipSystem.Core.Zodiac.Aries,
+            Aspiration = RelationshipSystem.Core.Aspiration.Wealth,
+            Personality = new RelationshipSystem.Core.Personality(5, 5, 5, 5, 5),
+            TurnOns = new[] { "A", "B" },
+            TurnOff = "C",
+            Tags = System.Array.Empty<string>(),
+            Traits = new[] { RelationshipSystem.Core.PersonalityTrait.Charismatic },
+        }, "casa");
+        home.Careers["w"] = new CareerState { CharacterId = "w", Career = CareerLibrary.GigCourier };
+
+        world.AdvanceMinutes(OneDay);
+
+        // 90 × 1,05 = 94,5 → 95 (arredondamento para longe do zero).
+        Assert.Equal(500 + 95, home.Funds.Balance);
+    }
+
+    [Fact]
+    public void Ambitious_player_logs_workday_wellbeing_drain()
+    {
+        var world = DemoWorldFactory.Create();
+        var log = new List<string>();
+        world.EventLogged += log.Add;
+
+        world.AdvanceMinutes(OneDay);
+
+        Assert.Contains(log, m => m.Contains("Jogador se desgastou no trabalho"));
+    }
+
+    [Fact]
     public void Repeated_talks_form_friendship_fulfill_want_and_log_events()
     {
         var world = DemoWorldFactory.Create();

@@ -20,6 +20,7 @@ public sealed class GameWorld
     private readonly BillsSystem _bills = new();
     private readonly EconomyTickSystem _economyTick;
     private readonly PaidInteractionResolver _paid;
+    private readonly RelationshipEconomyBridge _careerBridge;
 
     public CharacterRegistry Characters { get; } = new();
     public RelationshipMatrix Relationships { get; } = new();
@@ -44,7 +45,11 @@ public sealed class GameWorld
                 ? InterestCalculator.ConversationModifier(a, b, topic)
                 : 0f);
         WantsAndFears.AttachTo(Interactions, Relationships);
-        _economyTick = new EconomyTickSystem(_bills);
+        // Traços → carreira (T1): cada dia de trabalho consulta os traços de quem
+        // trabalha para modular o salário e emitir o custo de bem-estar.
+        _careerBridge = new RelationshipEconomyBridge(Relationships);
+        _economyTick = new EconomyTickSystem(
+            _bills, wageModifier: state => _careerBridge.OnWorkday(state, Characters));
         _paid = new PaidInteractionResolver(Interactions);
 
         Clock = new WorldClock(startHour);
@@ -175,6 +180,11 @@ public sealed class GameWorld
 
         _paid.Spent += (householdId, tx) =>
             Log($"'{householdId}' gastou {MarketRules.BaseCurrencySymbol}{-tx.Amount}: {tx.Reason}.");
+
+        _careerBridge.WellbeingDrained += (characterId, amount) =>
+            Log(amount > 0
+                ? $"{NameOf(characterId)} se desgastou no trabalho (bem-estar -{amount})."
+                : $"{NameOf(characterId)} trabalhou sem pressa (bem-estar +{-amount}).");
     }
 
     private void Log(string message) => EventLogged?.Invoke(message);

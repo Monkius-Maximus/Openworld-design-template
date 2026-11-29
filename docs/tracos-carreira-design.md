@@ -201,7 +201,7 @@ Relationship`; **núcleo de relações livre de dependências**; costura só em
 
 | Fase | Conteúdo | Depende de |
 |------|----------|-----------|
-| **T1** (foco) | `PersonalityTrait`+`Traits`, `CareerTraitCalculator`, rolagem de promoção por traço na ponte, salário modulado, evento de dreno | `CharacterRegistry` (já no branch) |
+| **T1** (**implementada** — ver D40 em `decisoes.md`) | `PersonalityTrait`+`Traits`, `CareerTraitCalculator`, rolagem de promoção por traço na ponte, salário modulado (gancho `wageModifier` do tick), evento de dreno | `CharacterRegistry` |
 | **T2** | **Pilar Bem-estar** (saúde física/mental, [0..100]): consome o `WellbeingDrain`, **produz o `Mood`** hoje solto, e realimenta as interações sociais (bem-estar baixo piora conversas) | T1 |
 | **T3** | **Reputação** pública por personagem: afeta promoção (economia) e como **estranhos** tratam o personagem (relações). Mora no núcleo de character p/ manter a direção da dependência | — |
 | **T+** | Traços também alimentam `AttractionCalculator`/interações (workaholic é menos disponível socialmente etc.) | núcleo |
@@ -225,12 +225,15 @@ mesmo antes do pilar existir.
 
 ---
 
-## 9. Decisões em aberto
+## 9. Decisões (fechadas na D40)
 
-1. **Traços discretos** (recomendado) **vs.** derivar de `Personality/Aspiration`.
-2. **Aleatoriedade injetável** na ponte (recomendado) — pré-requisito para testar
-   a rolagem sem flakiness.
-3. **Convergência de branches**: esta integração precisa do núcleo enriquecido
-   (CharacterRegistry) **e** da economia juntos. O merge é quase limpo (só o
-   `README.md` conflita). Definir se a base será a `main` (após merge) ou o branch
-   de feature (após trazer a economia) **antes** de codar a T1.
+As três decisões que estavam em aberto foram fechadas na **D40** (`docs/decisoes.md`):
+
+1. **Traços discretos**, **sem** o fallback derivado de `Personality/Aspiration`: ele
+   contradiz a retrocompatibilidade da §8 (personagem sem traços = comportamento
+   inalterado).
+2. **Aleatoriedade injetável** na ponte: `RelationshipEconomyBridge(matrix, roll)`.
+3. **Convergência de branches**: resolvida — tudo já estava na `main`.
+
+Próximo passo natural: **T2 (Bem-estar)**, que consome o `WellbeingDrained` emitido
+hoje e passa a produzir o `Mood` das promoções.

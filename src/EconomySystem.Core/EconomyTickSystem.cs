@@ -13,12 +13,24 @@ public sealed class EconomyTickSystem
     private readonly BillsSystem _bills;
     private readonly CareerResolver _careers;
     private readonly BusinessResolver _business;
+    private readonly Func<CareerState, decimal>? _wageModifier;
 
-    public EconomyTickSystem(BillsSystem bills, CareerResolver? careers = null, BusinessResolver? business = null)
+    /// <summary>
+    /// <paramref name="wageModifier"/> (opcional, traços T1) é chamado uma vez por
+    /// emprego a cada dia e multiplica o salário daquele dia — tipicamente
+    /// <c>state =&gt; bridge.OnWorkday(state, characters)</c>. Sem ele, o salário é
+    /// o clássico.
+    /// </summary>
+    public EconomyTickSystem(
+        BillsSystem bills,
+        CareerResolver? careers = null,
+        BusinessResolver? business = null,
+        Func<CareerState, decimal>? wageModifier = null)
     {
         _bills = bills ?? throw new ArgumentNullException(nameof(bills));
         _careers = careers ?? new CareerResolver();
         _business = business ?? new BusinessResolver();
+        _wageModifier = wageModifier;
     }
 
     /// <summary>
@@ -32,9 +44,13 @@ public sealed class EconomyTickSystem
         ArgumentNullException.ThrowIfNull(household);
 
         // 1. Salários de carreira (v2): renda diária dos moradores empregados,
-        //    reajustada pela inflação/eventos quando dirigido pelo mercado (v5).
+        //    reajustada pela inflação/eventos quando dirigido pelo mercado (v5)
+        //    e pelos traços do personagem, se houver gancho (T1).
         foreach (var state in household.Careers.Values)
-            _careers.PayDailyWage(household.Id, household.Funds, state, incomeFactor);
+        {
+            decimal factor = _wageModifier is null ? incomeFactor : incomeFactor * _wageModifier(state);
+            _careers.PayDailyWage(household.Id, household.Funds, state, factor);
+        }
 
         // 2. Bens depreciam.
         foreach (var obj in household.Inventory.All)

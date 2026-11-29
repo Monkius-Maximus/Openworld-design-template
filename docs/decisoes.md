@@ -193,6 +193,44 @@ Conteúdo do bloco (fonte: `REG`). Não há código de guarda-roupa no repositó
 
 ---
 
+## D40 — Traços → carreira, fase T1 · Vigente
+
+Implementa a fase T1 de `docs/tracos-carreira-design.md` e fecha as três decisões em aberto
+da §9 daquele documento.
+
+1. **Traços discretos, sem fallback derivado.** `PersonalityTrait` (Ambitious, Workaholic,
+   Lazy, Charismatic) e `CharacterTraits.Traits` (opcional, vazio por padrão, sem repetição,
+   validado no `init`) moram no núcleo de relações. A §3.1 do design recomendava também um
+   *fallback* derivado de `Personality`/`Aspiration` para quem não setasse traços, mas a §8
+   exige que um personagem sem traços tenha comportamento idêntico ao anterior. As duas não
+   cabem juntas: um fallback mudaria em silêncio o salário e o bem-estar de todo personagem
+   existente. Vale a §8. Personagem sem traços (ou não registrado) tem `TraitProfile.Neutral`.
+2. **Aleatoriedade injetável.** `RelationshipEconomyBridge(matrix, Func<double>? roll)`, padrão
+   `Random.Shared.NextDouble`. Vale para a rolagem de promoção e para a compra do cliente.
+3. **Base de código.** A convergência de branches da §9.3 já tinha acontecido: tudo está na
+   `main`.
+
+Como a T1 ficou:
+
+- **Promoção**: o overload novo de `EvaluatePromotion(..., CharacterRegistry)` mantém o gate do
+  TS2 como pré-condição e só então rola com `clamp(0.5 + Σ bônus, 0.05, 0.95)`. Sem o gate,
+  não rola. O overload antigo continua sendo gate puro, sem rolagem.
+- **Salário**: `EconomyTickSystem` ganhou um gancho opcional `wageModifier` que multiplica o
+  fator de renda do dia. O multiplicador é `decimal` (não `double`, como na §3.2), porque
+  entra no `incomeFactor` decimal do `CareerResolver.PayDailyWage`.
+- **Bem-estar**: sem o pilar T2, o custo do dia só é **emitido** (`WellbeingDrained`); nada o
+  consome ainda. O dia de trabalho é cada tick diário, porque o tick paga salário todo dia.
+- **Mundo**: o `GameWorld` liga o gancho e narra o dreno; o jogador do mundo de demo é
+  `Ambitious`.
+- **Fora da T1**: o mundo ainda não tem fluxo de promoção, porque habilidades e humor não têm
+  produtor. O humor vem com a T2 (Bem-estar), que também cobre o D13.
+
+- Fontes: `src/EconomySystem.Core/Integration/{CareerTraitCalculator,CareerTraitWeights,RelationshipEconomyBridge}.cs`,
+  `src/RelationshipSystem.Core/PersonalityTrait.cs`, `src/EconomySystem.Core/EconomyTickSystem.cs`,
+  `src/WorldSimulation.Core/GameWorld.cs`.
+
+---
+
 ## Decisões não numeradas já no repositório
 
 Continuam valendo onde estão; este registro não as duplica.

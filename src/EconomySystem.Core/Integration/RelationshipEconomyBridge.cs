@@ -11,13 +11,22 @@ namespace EconomySystem.Core.Integration;
 /// </summary>
 public sealed class RelationshipEconomyBridge
 {
-    private static readonly Random Rng = Random.Shared;
     private readonly RelationshipMatrix _matrix;
+    private readonly Func<double> _roll;
 
-    public RelationshipEconomyBridge(RelationshipMatrix matrix)
+    /// <summary>
+    /// <paramref name="roll"/> é a fonte de aleatoriedade em [0, 1) das rolagens
+    /// (compra do cliente, promoção por traço). O padrão é
+    /// <c>Random.Shared.NextDouble</c>; testes injetam um valor fixo.
+    /// </summary>
+    public RelationshipEconomyBridge(RelationshipMatrix matrix, Func<double>? roll = null)
     {
         _matrix = matrix ?? throw new ArgumentNullException(nameof(matrix));
+        _roll = roll ?? (() => Random.Shared.NextDouble());
     }
+
+    /// <summary>Custo de bem-estar de cada dia de trabalho (ver <see cref="OnWorkday"/>).</summary>
+    public event WellbeingDrainedHandler? WellbeingDrained;
 
     /// <summary>
     /// Conta quantos amigos (mútuos) um personagem tem, reusando a regra
@@ -53,6 +62,50 @@ public sealed class RelationshipEconomyBridge
     }
 
     /// <summary>
+    /// Promoção com traços (fase T1): o gate do TS2 (habilidades + amigos + humor
+    /// do próximo nível) continua obrigatório; atendido, a promoção é ROLADA com
+    /// odds moduladas pelos traços do personagem. Personagem sem traços ou não
+    /// registrado rola com a chance-base. Retorna true se foi promovido.
+    /// </summary>
+    public bool EvaluatePromotion(CareerResolver resolver, CareerState state,
+        IReadOnlyDictionary<string, int> skills, int mood, CharacterRegistry characters)
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(skills);
+        ArgumentNullException.ThrowIfNull(characters);
+
+        var ctx = new CareerContext(skills, mood, CountFriends(state.CharacterId));
+        if (!state.EligibleForPromotion(ctx))
+            return false; // gate do TS2: sem ele, não rola
+
+        double odds = CareerTraitCalculator.PromotionOdds(ProfileOf(state.CharacterId, characters));
+        return _roll() < odds && resolver.TryPromote(state, ctx);
+    }
+
+    /// <summary>
+    /// Efeito dos traços num dia de trabalho: emite <see cref="WellbeingDrained"/>
+    /// com o custo do dia (se houver) e devolve o multiplicador de salário. Feito
+    /// para o gancho <c>wageModifier</c> do <see cref="EconomyTickSystem"/>, que o
+    /// chama uma vez por emprego a cada dia.
+    /// </summary>
+    public decimal OnWorkday(CareerState state, CharacterRegistry characters)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(characters);
+
+        var profile = ProfileOf(state.CharacterId, characters);
+        if (profile.WellbeingDrainPerDay != 0)
+            WellbeingDrained?.Invoke(state.CharacterId, profile.WellbeingDrainPerDay);
+        return profile.WageModifier;
+    }
+
+    private static TraitProfile ProfileOf(string characterId, CharacterRegistry characters) =>
+        characters.TryGet(characterId, out var character)
+            ? CareerTraitCalculator.Profile(character)
+            : TraitProfile.Neutral;
+
+    /// <summary>
     /// Probabilidade [0..1] de um cliente comprar: sobe com a simpatia
     /// (EffectiveDaily do cliente pelo dono) e cai com markup acima do padrão.
     /// Função pura — fácil de testar.
@@ -77,7 +130,7 @@ public sealed class RelationshipEconomyBridge
         ArgumentNullException.ThrowIfNull(business);
 
         double willingness = PurchaseWillingness(business.OwnerId, customerId, business.MarkupPercent);
-        bool buys = Rng.NextDouble() < willingness;
+        bool buys = _roll() < willingness;
 
         int profit = resolver.SellTo(business, funds, customerId, itemId, buys);
 
