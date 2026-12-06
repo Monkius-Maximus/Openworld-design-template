@@ -16,6 +16,7 @@ namespace WorldSimulation.Core;
 public sealed class GameWorld
 {
     private readonly List<Household> _households = new();
+    private readonly List<string> _characterIds = new();
     private readonly Dictionary<string, Household> _homeByMember = new(StringComparer.OrdinalIgnoreCase);
     private readonly RelationshipDecaySystem _decay = new();
     private readonly BillsSystem _bills = new();
@@ -35,6 +36,9 @@ public sealed class GameWorld
 
     public WorldClock Clock { get; }
     public IReadOnlyList<Household> Households => _households;
+
+    /// <summary>Ids dos personagens adicionados, em ordem de entrada.</summary>
+    public IReadOnlyList<string> CharacterIds => _characterIds;
 
     /// <summary>Narração legível dos acontecimentos (HUD/console assinam aqui).</summary>
     public event Action<string>? EventLogged;
@@ -78,6 +82,7 @@ public sealed class GameWorld
     {
         ArgumentNullException.ThrowIfNull(traits);
         Characters.Add(traits);
+        _characterIds.Add(traits.Id);
         Needs.Track(traits.Id);
 
         if (householdId is null)

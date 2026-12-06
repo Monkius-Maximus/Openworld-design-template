@@ -4,6 +4,7 @@ using System.Linq;
 using BuildSystem.Core;
 using Godot;
 using MovementSystem.Core;
+using WorldSimulation.Core;
 
 namespace BuildSystem.Game;
 
@@ -43,6 +44,9 @@ public partial class BuildController3D : Node
 
     private readonly PlacementGrid _grid = new();
     private readonly Dictionary<Guid, Node3D> _objects = new();
+
+    // O que cada objeto é e onde está, no formato do save do mundo (D41).
+    private readonly Dictionary<Guid, PlacedObjectRecord> _records = new();
 
     private BuildItem? _active;
     private Footprint? _footprint;
@@ -219,18 +223,11 @@ public partial class BuildController3D : Node
             return;
         }
 
-        if (_active is null || _footprint is null)
+        if (_active is null)
             return;
 
-        List<GridCoord> cells = _footprint.CellsAt(_hoveredCell, _rotation).ToList();
-        if (!_grid.CanPlace(cells))
-            return;
-
-        var id = Guid.NewGuid();
-        Node3D node = CreatePlacedNode(_active, cells);
-        ObjectsRoot.AddChild(node);
-        _grid.Occupy(cells, id);
-        _objects[id] = node;
+        if (TryPlace(_active, _hoveredCell, _rotation))
+            Changed?.Invoke();
     }
 
     private void Demolish(GridCoord cell)
@@ -242,6 +239,52 @@ public partial class BuildController3D : Node
         _grid.Free(objectId);
         _objects[objectId].QueueFree();
         _objects.Remove(objectId);
+        _records.Remove(objectId);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Disparado quando um objeto é colocado ou demolido (evento C# puro).</summary>
+    public event Action? Changed;
+
+    /// <summary>Objetos colocados, no formato do save do mundo (D41).</summary>
+    public IReadOnlyList<PlacedObjectRecord> Snapshot() => _records.Values.ToList();
+
+    /// <summary>
+    /// Recoloca objetos de um save. Itens fora do catálogo e posições ocupadas
+    /// são ignorados (com aviso), para um save antigo não travar o carregamento.
+    /// </summary>
+    public void Restore(IEnumerable<PlacedObjectRecord> records)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        foreach (PlacedObjectRecord record in records)
+        {
+            BuildItem? item = Catalog.FirstOrDefault(i => i.Id == record.ItemId);
+            if (item is null)
+            {
+                GD.PushWarning($"Save: item '{record.ItemId}' fora do catálogo; ignorado.");
+                continue;
+            }
+
+            var rotation = (PlacementRotation)(((record.Rotation % 4) + 4) % 4);
+            if (!TryPlace(item, new GridCoord(record.X, record.Y), rotation))
+                GD.PushWarning($"Save: '{record.ItemId}' em ({record.X},{record.Y}) não cabe; ignorado.");
+        }
+    }
+
+    private bool TryPlace(BuildItem item, GridCoord origin, PlacementRotation rotation)
+    {
+        Footprint footprint = Footprint.Rectangle(Math.Max(1, item.Footprint.X), Math.Max(1, item.Footprint.Y));
+        List<GridCoord> cells = footprint.CellsAt(origin, rotation).ToList();
+        if (!_grid.CanPlace(cells))
+            return false;
+
+        var id = Guid.NewGuid();
+        Node3D node = CreatePlacedNode(item, cells);
+        ObjectsRoot.AddChild(node);
+        _grid.Occupy(cells, id);
+        _objects[id] = node;
+        _records[id] = new PlacedObjectRecord(item.Id, origin.X, origin.Y, (int)rotation);
+        return true;
     }
 
     /// <summary>Corpo estático com malha e colisão cobrindo as células (o player colide).</summary>

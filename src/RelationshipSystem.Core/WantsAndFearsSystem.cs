@@ -57,6 +57,17 @@ public sealed class WantsAndFearsSystem
     }
 
     /// <summary>
+    /// Remove um desejo pelo Id (case-insensitive) sem ajustar a aspiração nem
+    /// emitir eventos — usado para restaurar um save. Retorna false se não existir.
+    /// </summary>
+    public bool Remove(string ownerId, string desireId)
+    {
+        if (!_desires.TryGetValue(ownerId ?? string.Empty, out var list))
+            return false;
+        return list.RemoveAll(d => string.Equals(d.Id, desireId, StringComparison.OrdinalIgnoreCase)) > 0;
+    }
+
+    /// <summary>
     /// Reavalia todos os desejos do personagem. Os realizados ajustam a
     /// aspiração, emitem evento e são removidos.
     /// </summary>

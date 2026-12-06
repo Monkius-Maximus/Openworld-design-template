@@ -36,6 +36,18 @@ public sealed class WorldClock
     public float MinuteOfDay => (float)(_totalMinutes % 1440.0);
 
     /// <summary>
+    /// Põe o relógio num minuto do dia SEM disparar eventos — para restaurar um
+    /// save. O dia em si vem do calendário do mercado, não do relógio.
+    /// </summary>
+    public void RestoreMinuteOfDay(float minuteOfDay)
+    {
+        if (minuteOfDay is < 0f or >= MinutesPerDay)
+            throw new ArgumentOutOfRangeException(nameof(minuteOfDay), minuteOfDay, "minuteOfDay must be 0..1439");
+        _totalMinutes = minuteOfDay;
+        _processedHours = (long)(minuteOfDay / 60f);
+    }
+
+    /// <summary>
     /// Avança o relógio. Aceita frações arbitrárias (frame a frame) e saltos
     /// grandes: cada hora cruzada dispara seus eventos, na ordem.
     /// </summary>

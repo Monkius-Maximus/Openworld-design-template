@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using BuildSystem.Movement;
 using EconomySystem.Core.Market;
 using Godot;
@@ -37,9 +38,13 @@ public partial class GameManager : Node
     /// <summary>Modo atual do jogo (D40). Fonte única de quem detém o input.</summary>
     public GameModeMachine Modes { get; } = new();
 
+    /// <summary>Arquivo do save do mundo (D41): um JSON com todos os sistemas, mercado incluso.</summary>
+    public const string SavePath = "user://world_save.json";
+
     private readonly List<Npc3D> _npcs = new();
     private Npc3D? _nearest;
     private double _statusTimer;
+    private string _savePath = string.Empty;
 
     public override void _Ready()
     {
@@ -49,9 +54,25 @@ public partial class GameManager : Node
         if (Menu is null) throw new InvalidOperationException($"{nameof(GameManager)} requires {nameof(Menu)}.");
         if (Build is null) throw new InvalidOperationException($"{nameof(GameManager)} requires {nameof(Build)}.");
 
+        // Save do mundo (D41). Sem save, o mundo nasce sobre o mercado que o
+        // MarketController já carregou (migra o market_state.json antigo).
+        _savePath = ProjectSettings.GlobalizePath(SavePath);
+        WorldSnapshot? snapshot = LoadSnapshot();
+        if (snapshot is not null)
+            MarketController.UseMarket(snapshot.Market);
+
         World = DemoWorldFactory.Create(MarketController.Market);
+        snapshot?.ApplyTo(World);
+        if (snapshot is not null)
+            Build.Restore(snapshot.PlacedObjects);
+
         World.EventLogged += message => Hud.Log(message);
         Menu.Bind(World);
+
+        // A partir daqui todo "salvar" do mercado salva o mundo inteiro.
+        MarketController.SaveOverride = SaveWorld;
+        World.Clock.DayElapsed += SaveWorld;   // autosave a cada novo dia (após o tick)
+        Build.Changed += SaveWorld;            // construir/demolir também salva
 
         // A máquina de modos assume as teclas M e B (antes cada controlador
         // alternava o próprio estado) e o fechamento do menu volta a Exploring.
@@ -68,6 +89,50 @@ public partial class GameManager : Node
         Hud.Log("Mundo iniciado: aproxime-se de um vizinho e pressione F.");
         Hud.Log("B constrói, M abre o mercado, botão direito mira. Menus e construção pausam o tempo.");
         Hud.Log("Necessidades: 1 come, 2 descansa, 3 toma banho.");
+        if (snapshot is not null)
+            Hud.Log($"Save carregado: dia {World.Market.Calendar.CurrentDay}, " +
+                    $"{snapshot.PlacedObjects.Count} objeto(s) construído(s).");
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest && World is not null)
+            SaveWorld();
+    }
+
+    /// <summary>Grava o mundo inteiro (mercado embutido) em <see cref="SavePath"/>.</summary>
+    public void SaveWorld()
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(_savePath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+
+            // Grava num temporário e troca: um crash no meio não corrompe o save.
+            string temp = _savePath + ".tmp";
+            File.WriteAllText(temp, WorldStateSerializer.ToJson(World, Build.Snapshot()));
+            File.Move(temp, _savePath, overwrite: true);
+        }
+        catch (Exception e)
+        {
+            GD.PushError($"Falha ao salvar o mundo em '{_savePath}': {e.Message}");
+        }
+    }
+
+    private WorldSnapshot? LoadSnapshot()
+    {
+        if (!File.Exists(_savePath))
+            return null;
+        try
+        {
+            return WorldStateSerializer.Parse(File.ReadAllText(_savePath), MarketController.History);
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"Save do mundo inválido em '{_savePath}' ({e.Message}); começando um novo.");
+            return null;
+        }
     }
 
     public override void _Process(double delta)
