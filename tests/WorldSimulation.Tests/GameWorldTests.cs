@@ -125,13 +125,114 @@ public class GameWorldTests
             TurnOff = "C",
             Tags = System.Array.Empty<string>(),
             Traits = new[] { RelationshipSystem.Core.PersonalityTrait.Charismatic },
-        }, "casa");
+        }, "casa", autonomous: false); // sem livre-arbítrio: nenhuma refeição paga no dia
         home.Careers["w"] = new CareerState { CharacterId = "w", Career = CareerLibrary.GigCourier };
 
         world.AdvanceMinutes(OneDay);
 
         // 90 × 1,05 = 94,5 → 95 (arredondamento para longe do zero).
         Assert.Equal(500 + 95, home.Funds.Balance);
+    }
+
+    // ---- Bem-estar (T2) ----
+
+    private static RelationshipSystem.Core.CharacterTraits Person(
+        string id, params RelationshipSystem.Core.PersonalityTrait[] traits) => new()
+    {
+        Id = id,
+        Name = id,
+        Zodiac = RelationshipSystem.Core.Zodiac.Aries,
+        Aspiration = RelationshipSystem.Core.Aspiration.Wealth,
+        Personality = new RelationshipSystem.Core.Personality(5, 5, 5, 5, 5),
+        TurnOns = new[] { "A", "B" },
+        TurnOff = "C",
+        Tags = System.Array.Empty<string>(),
+        Traits = traits,
+    };
+
+    [Fact]
+    public void Workday_drain_reaches_health()
+    {
+        var world = new GameWorld();
+        var home = new Household { Id = "casa", Funds = new HouseholdFunds(500) };
+        world.AddHousehold(home);
+        world.AddCharacter(Person("w", RelationshipSystem.Core.PersonalityTrait.Workaholic), "casa");
+        home.Careers["w"] = new CareerState { CharacterId = "w", Career = CareerLibrary.GigCourier };
+
+        world.AdvanceMinutes(OneDay);
+
+        Assert.True(world.Wellbeing.Get("w").Health < WellbeingSystem.Core.WellbeingThresholds.StartingHealth);
+    }
+
+    [Fact]
+    public void Autonomous_meal_is_paid_by_the_household()
+    {
+        var world = new GameWorld();
+        var home = new Household { Id = "casa", Funds = new HouseholdFunds(500) };
+        world.AddHousehold(home);
+        world.AddCharacter(Person("p"), "casa"); // autônomo, sem emprego, sem bens
+
+        world.AdvanceMinutes(OneDay); // a fome cruza o limiar uma vez
+
+        Assert.Equal(500 - WorldThresholds.AutonomousMealCost, home.Funds.Balance);
+    }
+
+    [Fact]
+    public void Accepted_interaction_restores_social_for_both()
+    {
+        var world = DemoWorldFactory.Create();
+        world.AdvanceMinutes(5 * 60); // social: 90 − 5×2 = 80
+
+        world.Perform(DemoWorldFactory.PlayerId, DemoWorldFactory.AliceId, InteractionLibrary.Talk);
+
+        int expected = 80 + WorldThresholds.SocialPerInteraction;
+        Assert.Equal(expected, world.Wellbeing.Get(DemoWorldFactory.PlayerId)[WellbeingSystem.Core.Need.Social]);
+        Assert.Equal(expected, world.Wellbeing.Get(DemoWorldFactory.AliceId)[WellbeingSystem.Core.Need.Social]);
+    }
+
+    [Fact]
+    public void Bad_mood_makes_the_initiator_bad_company_without_stacking()
+    {
+        var world = DemoWorldFactory.Create();
+        world.Wellbeing.Register(DemoWorldFactory.PlayerId, autonomous: false);
+        world.AdvanceMinutes(22 * 60); // necessidades do jogador desabam (humor ≈ 26)
+
+        Assert.True(world.Wellbeing.IsInBadMood(DemoWorldFactory.PlayerId));
+        world.Perform(DemoWorldFactory.PlayerId, DemoWorldFactory.AliceId, InteractionLibrary.Talk);
+        Assert.True(world.Wellbeing.IsInBadMood(DemoWorldFactory.PlayerId)); // a conversa não basta (≈ 30)
+        world.Perform(DemoWorldFactory.PlayerId, DemoWorldFactory.AliceId, InteractionLibrary.Talk);
+
+        var aliceSeesPlayer = world.Relationships.Get(DemoWorldFactory.AliceId, DemoWorldFactory.PlayerId);
+        Assert.Single(aliceSeesPlayer.Modifiers, m => m.Name == GameWorld.BadMoodModifierName);
+    }
+
+    [Fact]
+    public void Promotion_uses_wellbeing_mood_and_trait_roll()
+    {
+        var world = new GameWorld(roll: () => 0.0); // rolagem sempre favorável
+        var home = new Household { Id = "casa", Funds = new HouseholdFunds(500) };
+        world.AddHousehold(home);
+        world.AddCharacter(Person("p", RelationshipSystem.Core.PersonalityTrait.Ambitious), "casa");
+        home.Careers["p"] = new CareerState { CharacterId = "p", Career = CareerLibrary.GigCourier };
+        var log = new List<string>();
+        world.EventLogged += log.Add;
+
+        // Nível 2 de Entregas exige Body 2 e humor 20 (o humor inicial é 90).
+        var outcome = world.TryPromote("p", new Dictionary<string, int> { ["Body"] = 2 });
+
+        Assert.True(outcome.Accepted);
+        Assert.Equal(2, home.Careers["p"].CurrentLevel);
+        Assert.Contains(log, m => m.Contains("foi promovido"));
+    }
+
+    [Fact]
+    public void Promotion_without_a_job_is_unavailable()
+    {
+        var world = DemoWorldFactory.Create();
+
+        var outcome = world.TryPromote(DemoWorldFactory.AliceId, new Dictionary<string, int>());
+
+        Assert.False(outcome.Performed);
     }
 
     [Fact]

@@ -202,7 +202,7 @@ Relationship`; **núcleo de relações livre de dependências**; costura só em
 | Fase | Conteúdo | Depende de |
 |------|----------|-----------|
 | **T1** (**implementada** — ver D40 em `decisoes.md`) | `PersonalityTrait`+`Traits`, `CareerTraitCalculator`, rolagem de promoção por traço na ponte, salário modulado (gancho `wageModifier` do tick), evento de dreno | `CharacterRegistry` |
-| **T2** | **Pilar Bem-estar** (saúde física/mental, [0..100]): consome o `WellbeingDrain`, **produz o `Mood`** hoje solto, e realimenta as interações sociais (bem-estar baixo piora conversas) | T1 |
+| **T2** (**implementada** — ver §10 e D41) | **Pilar Bem-estar** (saúde física/mental, [0..100]): consome o `WellbeingDrain`, **produz o `Mood`** hoje solto, e realimenta as interações sociais (bem-estar baixo piora conversas) | T1 |
 | **T3** | **Reputação** pública por personagem: afeta promoção (economia) e como **estranhos** tratam o personagem (relações). Mora no núcleo de character p/ manter a direção da dependência | — |
 | **T+** | Traços também alimentam `AttractionCalculator`/interações (workaholic é menos disponível socialmente etc.) | núcleo |
 
@@ -235,5 +235,52 @@ As três decisões que estavam em aberto foram fechadas na **D40** (`docs/deciso
 2. **Aleatoriedade injetável** na ponte: `RelationshipEconomyBridge(matrix, roll)`.
 3. **Convergência de branches**: resolvida — tudo já estava na `main`.
 
-Próximo passo natural: **T2 (Bem-estar)**, que consome o `WellbeingDrained` emitido
-hoje e passa a produzir o `Mood` das promoções.
+A T2 (Bem-estar) foi implementada em seguida — ver §10. Próximo passo natural:
+**T3 (Reputação)**, ou um produtor de **habilidades**, a última entrada das
+promoções que ainda vem do chamador.
+
+---
+
+## 10. T2 — Pilar de Bem-estar (implementado)
+
+Fecha o laço "trabalha demais → saúde cai → humor cai → promoção fica mais
+difícil" e entrega o MVP de necessidades do **D13**. Decisões na **D41**.
+
+### 10.1 Modelo (`src/WellbeingSystem.Core`, núcleo puro, sem dependências)
+
+- **Necessidades** (`Need`): fome, energia, social e diversão — os motivos do TS2
+  reduzidos aos quatro que mais movem o humor. Cada uma em [0, 100], começa em 90.
+- **Saúde** (`CharacterWellbeing.Health`): física e mental, [0, 100], começa em 100.
+  É o eixo de longo prazo, como o *lifetime* nos relacionamentos.
+- **Humor** (`Mood`, derivado, [0, 100]):
+  `média ponderada das necessidades × (50 + Saúde/2) / 100`, com pesos
+  fome 3, energia 3, social 2, diversão 2. Saúde plena não pesa; saúde zero corta o
+  humor pela metade. É a entrada `Mood` das promoções.
+- **`WellbeingTracker`**: guarda o bem-estar de cada personagem e roda o tempo.
+
+| Ritmo | Valor |
+|---|---|
+| Queda por hora | fome −4, energia −3, social −2, diversão −2 |
+| Livre-arbítrio | necessidade < 30 → +60 (evento `NeedAutoSatisfied`) |
+| Necessidade crítica | < 15 → evento `NeedCritical` |
+| Fim do dia | média ≥ 60 → saúde +2; média < 25 → saúde −3 |
+| Dia de trabalho (T1) | saúde − `WellbeingDrainPerDay` do traço |
+| Esgotamento | saúde < 30 → evento `HealthLow` |
+| Mau humor | humor < 35 |
+
+### 10.2 Costura no mundo (`GameWorld`)
+
+- `WorldClock.HourElapsed` → `HourTick`; virada do dia → tick de economia (emite o
+  dreno da T1, que chega à saúde) e depois `DailyTick` do bem-estar.
+- **Interação aceita** repõe social (+15) e diversão (+5) dos dois lados.
+- **Mau humor piora conversas**: quem puxa conversa de mau humor deixa no outro o
+  modificador temporário "Estava de mau humor" (−5 por 12 h; renova, não acumula).
+  Fica no mundo, e não no bônus de tópico do `InteractionResolver`, porque o menu do
+  jogo dispara interações sem tópico.
+- **Livre-arbítrio custa comida**: cada refeição autônoma debita $M15 do domicílio
+  (sem dinheiro, come restos e o log avisa). `AddCharacter(..., autonomous: false)`
+  desliga o livre-arbítrio de um personagem.
+- **Promoção no mundo**: `GameWorld.TryPromote(personagem, habilidades)` usa o humor
+  do bem-estar, os amigos da matriz e a rolagem por traço da T1. As habilidades ainda
+  vêm do chamador.
+- **HUD do Godot**: a linha de status mostra humor e saúde do jogador.

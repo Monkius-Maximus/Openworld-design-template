@@ -2,6 +2,7 @@ using EconomySystem.Core;
 using EconomySystem.Core.Integration;
 using EconomySystem.Core.Market;
 using RelationshipSystem.Core;
+using WellbeingSystem.Core;
 
 namespace WorldSimulation.Core;
 
@@ -21,11 +22,15 @@ public sealed class GameWorld
     private readonly EconomyTickSystem _economyTick;
     private readonly PaidInteractionResolver _paid;
     private readonly RelationshipEconomyBridge _careerBridge;
+    private readonly CareerResolver _careers = new();
 
     public CharacterRegistry Characters { get; } = new();
     public RelationshipMatrix Relationships { get; } = new();
     public InteractionResolver Interactions { get; }
     public WantsAndFearsSystem WantsAndFears { get; } = new();
+
+    /// <summary>Bem-estar (T2): necessidades, saúde e humor de cada personagem.</summary>
+    public WellbeingTracker Wellbeing { get; } = new();
 
     /// <summary>Mercado v4 (dono do calendário). Injetável para reusar um save.</summary>
     public CurrencyMarket Market { get; }
@@ -36,7 +41,11 @@ public sealed class GameWorld
     /// <summary>Narração legível dos acontecimentos (HUD/console assinam aqui).</summary>
     public event Action<string>? EventLogged;
 
-    public GameWorld(CurrencyMarket? market = null, int startHour = WorldThresholds.DefaultStartHour)
+    /// <param name="market">Mercado v4 (injetável para reusar um save).</param>
+    /// <param name="startHour">Hora em que o mundo começa.</param>
+    /// <param name="roll">Aleatoriedade das rolagens econômicas (promoção, compra); testes fixam.</param>
+    public GameWorld(
+        CurrencyMarket? market = null, int startHour = WorldThresholds.DefaultStartHour, Func<double>? roll = null)
     {
         Market = market ?? new CurrencyMarket();
         Interactions = new InteractionResolver(
@@ -47,15 +56,17 @@ public sealed class GameWorld
         WantsAndFears.AttachTo(Interactions, Relationships);
         // Traços → carreira (T1): cada dia de trabalho consulta os traços de quem
         // trabalha para modular o salário e emitir o custo de bem-estar.
-        _careerBridge = new RelationshipEconomyBridge(Relationships);
+        _careerBridge = new RelationshipEconomyBridge(Relationships, roll);
         _economyTick = new EconomyTickSystem(
-            _bills, wageModifier: state => _careerBridge.OnWorkday(state, Characters));
+            _bills, _careers, wageModifier: state => _careerBridge.OnWorkday(state, Characters));
         _paid = new PaidInteractionResolver(Interactions);
 
         Clock = new WorldClock(startHour);
         Clock.NormalizationDue += () => _decay.NormalizationTick(Relationships);
         Clock.DayElapsed += OnDayElapsed;
+        Clock.HourElapsed += _ => Wellbeing.HourTick();
 
+        WireWellbeing();
         WireEventLog();
     }
 
@@ -71,12 +82,15 @@ public sealed class GameWorld
 
     /// <summary>
     /// Registra um personagem e, opcionalmente, o vincula a um domicílio já
-    /// adicionado (moradia é pré-requisito para interações pagas).
+    /// adicionado (moradia é pré-requisito para interações pagas). O personagem
+    /// ganha bem-estar; <paramref name="autonomous"/> liga o livre-arbítrio, que
+    /// cuida sozinho das necessidades baixas (e paga a comida do domicílio).
     /// </summary>
-    public void AddCharacter(CharacterTraits traits, string? householdId = null)
+    public void AddCharacter(CharacterTraits traits, string? householdId = null, bool autonomous = true)
     {
         ArgumentNullException.ThrowIfNull(traits);
         Characters.Add(traits);
+        Wellbeing.Register(traits.Id, autonomous);
 
         if (householdId is null)
             return;
@@ -100,9 +114,36 @@ public sealed class GameWorld
     {
         // O tick v4 avança calendário + inflação e usa o próprio calendário
         // como fonte do dia da semana (salários, contas, assinaturas, folha).
+        // O tick de economia emite o desgaste do trabalho (T1), que já chega à
+        // saúde; só então o bem-estar fecha o dia (recuperação ou negligência).
         _economyTick.DailyTick(_households, Market);
         _decay.DailyTick(Relationships);
+        Wellbeing.DailyTick();
         Log($"— Dia {Market.Calendar.CurrentDay} ({DayName(Market.Calendar.DayOfWeek)}) começou —");
+    }
+
+    // ---- carreira (T2: o humor das promoções vem do bem-estar) ----
+
+    /// <summary>
+    /// Tenta promover um personagem empregado. O gate do TS2 usa as
+    /// <paramref name="skills"/> informadas, os amigos da matriz e o HUMOR atual
+    /// do bem-estar; atendido, a promoção é rolada com as odds dos traços (T1).
+    /// </summary>
+    public InteractionOutcome TryPromote(string characterId, IReadOnlyDictionary<string, int> skills)
+    {
+        ArgumentNullException.ThrowIfNull(skills);
+
+        var home = HouseholdOf(characterId);
+        if (home is null || !home.Careers.TryGetValue(characterId, out var career))
+            return InteractionOutcome.Unavailable($"{NameOf(characterId)} não tem emprego.");
+        if (career.IsAtTop)
+            return InteractionOutcome.Unavailable($"{NameOf(characterId)} já está no topo da carreira.");
+
+        int mood = Wellbeing.MoodOf(characterId);
+        bool promoted = _careerBridge.EvaluatePromotion(_careers, career, skills, mood, Characters);
+        return new InteractionOutcome(true, promoted, promoted
+            ? $"{NameOf(characterId)} foi promovido a {career.Title}!"
+            : $"{NameOf(characterId)} não foi promovido desta vez (humor {mood}).");
     }
 
     // ---- interações (a UI chama estes; indisponível vira Outcome, não exceção) ----
@@ -147,6 +188,62 @@ public sealed class GameWorld
             $"Presente entregue a {NameOf(to)} (-{MarketRules.BaseCurrencySymbol}{SocialCosts.GiftCost}).");
     }
 
+    // ---- bem-estar (T2) ----
+
+    /// <summary>Nome do modificador que o mau humor de quem puxa conversa deixa no outro.</summary>
+    public const string BadMoodModifierName = "Estava de mau humor";
+
+    private void WireWellbeing()
+    {
+        // T1 → T2: o desgaste do dia de trabalho (traços) chega à saúde.
+        _careerBridge.WellbeingDrained += Wellbeing.ApplyDrain;
+
+        // Interações sociais: quem puxa conversa de mau humor vira má companhia
+        // por algumas horas (renova, não acumula); a interação aceita repõe
+        // Social e Diversão dos dois lados.
+        Interactions.InteractionPerformed += (from, to, def, accepted) =>
+        {
+            if (Wellbeing.IsInBadMood(from))
+            {
+                var seen = Relationships.Get(to, from);
+                seen.Modifiers.RemoveAll(m => m.Name == BadMoodModifierName);
+                seen.AddModifier(new RelationshipModifier
+                {
+                    Name = BadMoodModifierName,
+                    Value = WorldThresholds.BadMoodCompanyModifier,
+                    RemainingHours = WorldThresholds.BadMoodCompanyHours,
+                });
+            }
+
+            if (!accepted)
+                return;
+            foreach (var id in new[] { from, to })
+            {
+                if (Wellbeing.TryGet(id, out var w))
+                {
+                    w.Satisfy(Need.Social, WorldThresholds.SocialPerInteraction);
+                    w.Satisfy(Need.Fun, WorldThresholds.FunPerInteraction);
+                }
+            }
+        };
+
+        // Livre-arbítrio: a refeição sai do caixa do domicílio (TS2: a geladeira
+        // custa compras). Sem dinheiro, come restos — a fome passa, o caixa não.
+        Wellbeing.NeedAutoSatisfied += (id, need) =>
+        {
+            if (need != Need.Hunger || HouseholdOf(id) is not { } home)
+                return;
+            bool paid = home.Funds.TryWithdraw(new MoneyTransaction
+            {
+                Reason = $"Refeição de {NameOf(id)}",
+                Amount = -WorldThresholds.AutonomousMealCost,
+                Kind = TransactionKind.Purchase,
+            });
+            if (!paid)
+                Log($"{NameOf(id)} comeu restos: não havia dinheiro para comida.");
+        };
+    }
+
     // ---- narração ----
 
     private void WireEventLog()
@@ -181,6 +278,15 @@ public sealed class GameWorld
         _paid.Spent += (householdId, tx) =>
             Log($"'{householdId}' gastou {MarketRules.BaseCurrencySymbol}{-tx.Amount}: {tx.Reason}.");
 
+        _careers.Promoted += (characterId, level) =>
+            Log($"{NameOf(characterId)} foi promovido a {level.Title} " +
+                $"({MarketRules.BaseCurrencySymbol}{level.DailyWage}/dia).");
+
+        Wellbeing.NeedCritical += (characterId, need) =>
+            Log($"{NameOf(characterId)} está no limite: {NeedName(need)}.");
+        Wellbeing.HealthLow += (characterId, health) =>
+            Log($"{NameOf(characterId)} está esgotado (saúde {health}). O humor vai sofrer.");
+
         _careerBridge.WellbeingDrained += (characterId, amount) =>
             Log(amount > 0
                 ? $"{NameOf(characterId)} se desgastou no trabalho (bem-estar -{amount})."
@@ -191,6 +297,14 @@ public sealed class GameWorld
 
     private string NameOf(string id) =>
         Characters.TryGet(id, out var traits) ? traits.Name : id;
+
+    public static string NeedName(Need need) => need switch
+    {
+        Need.Hunger => "fome",
+        Need.Energy => "cansaço",
+        Need.Social => "solidão",
+        _ => "tédio",
+    };
 
     public static string DayName(DayOfWeek day) => day switch
     {

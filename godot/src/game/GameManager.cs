@@ -112,10 +112,13 @@ public partial class GameManager : Node
         SimulationCalendar calendar = World.Market.Calendar;
         var home = World.HouseholdOf(DemoWorldFactory.PlayerId);
         var meter = World.WantsAndFears.MeterFor(DemoWorldFactory.PlayerId);
+        string wellbeing = World.Wellbeing.TryGet(DemoWorldFactory.PlayerId, out var self)
+            ? $"   |   Humor {self.Mood}   Saúde {self.Health}"
+            : string.Empty;
 
         return $"Dia {calendar.CurrentDay} ({GameWorld.DayName(calendar.DayOfWeek)}) " +
                $"{World.Clock.HourOfDay:00}:{World.Clock.MinuteOfHour:00}   |   " +
                $"{MarketRules.BaseCurrencySymbol}{home?.Funds.Balance ?? 0}   |   " +
-               $"Aspiração {meter.Score:0}";
+               $"Aspiração {meter.Score:0}" + wellbeing;
     }
 }

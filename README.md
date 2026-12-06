@@ -98,9 +98,16 @@ RelationshipSystem.sln
 │   └── CameraRigCalculator.cs           # follow suave, look-ahead da mira, zoom ortográfico
 ├── tests/MovementSystem.Tests/          # xUnit
 │
+├── src/WellbeingSystem.Core/            # bem-estar (T2): necessidades, saúde e humor (puro, sem deps)
+│   ├── Need.cs                          # fome, energia, social, diversão
+│   ├── CharacterWellbeing.cs            # necessidades + saúde → humor ponderado
+│   ├── WellbeingTracker.cs              # store + HourTick/DailyTick + livre-arbítrio + dreno do trabalho
+│   └── WellbeingThresholds.cs           # limiares, ritmos por hora/dia e pesos do humor
+├── tests/WellbeingSystem.Tests/         # xUnit
+│
 ├── src/WorldSimulation.Core/            # INTEGRAÇÃO: o mundo jogável (relógio + fachada dos núcleos)
 │   ├── WorldClock.cs                    # minutos de jogo → hora, 3 normalizações/dia, meia-noite
-│   ├── GameWorld.cs                     # amarra matriz+resolver+wants&fears, domicílios+ticks+mercado
+│   ├── GameWorld.cs                     # amarra matriz+resolver+wants&fears, domicílios+ticks+mercado, bem-estar, promoção
 │   ├── DemoWorldFactory.cs              # mundo de demonstração (Jogador, Alice, Bruno)
 │   └── WorldThresholds.cs               # horários de normalização, hora inicial
 ├── tests/WorldSimulation.Tests/         # xUnit

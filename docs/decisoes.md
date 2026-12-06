@@ -231,6 +231,36 @@ Como a T1 ficou:
 
 ---
 
+## D41 — Bem-estar (fase T2) e MVP de necessidades · Vigente
+
+Implementa a fase T2 de `docs/tracos-carreira-design.md` (modelo e números na §10 de lá) e,
+com ela, o MVP de necessidades previsto na **D13**.
+
+1. **Núcleo próprio e puro.** `src/WellbeingSystem.Core`, sem dependências, como
+   `BuildSystem.Core` e `MovementSystem.Core`. Nem a economia nem o núcleo de relações
+   dependem dele: quem liga tudo é o `GameWorld`. Pela D27, é motor genérico (copiável).
+2. **Nome `WellbeingTracker`, não `WellbeingSystem`.** Uma classe com o nome do namespace
+   raiz (`WellbeingSystem`) é ambígua para quem a usa de fora (o mesmo problema que levou
+   `Business/` a virar `Businesses/`).
+3. **Quatro necessidades** (fome, energia, social, diversão), **saúde** de longo prazo e
+   **humor derivado** (média ponderada das necessidades × fator de saúde), tudo em [0, 100].
+   A escala bate com o `RequiredMood` das carreiras (0–60).
+4. **Livre-arbítrio ligado por padrão**, como no TS2. Sem ele, ninguém comeria nem dormiria,
+   porque o jogo ainda não tem ações de autocuidado na UI. A refeição autônoma custa $M15 ao
+   domicílio.
+5. **Mau humor piora conversas no mundo, não no resolver.** O bônus de tópico do
+   `InteractionResolver` só age com tópico, e o menu do jogo dispara interações sem tópico.
+   O efeito vira um modificador temporário no relacionamento (mecanismo já existente), e o
+   núcleo de relações fica intocado.
+6. **Promoção no mundo** (`GameWorld.TryPromote`): o humor vem do bem-estar; as habilidades
+   ainda vêm do chamador, porque não há produtor de habilidades.
+7. **`GameWorld` aceita `roll`**, a mesma aleatoriedade injetável da D40, para os testes.
+
+- Fontes: `src/WellbeingSystem.Core/*`, `src/WorldSimulation.Core/GameWorld.cs`,
+  `godot/src/game/GameManager.cs`.
+
+---
+
 ## Decisões não numeradas já no repositório
 
 Continuam valendo onde estão; este registro não as duplica.

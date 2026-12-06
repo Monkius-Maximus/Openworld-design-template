@@ -18,4 +18,18 @@ public static class WorldThresholds
 
     /// <summary>Caixa inicial do domicílio vizinho no mundo de demonstração.</summary>
     public const int DemoNeighborFunds = 800;
+
+    /// <summary>Custo de uma refeição que o livre-arbítrio faz sozinho (T2).</summary>
+    public const int AutonomousMealCost = 15;
+
+    /// <summary>Necessidade Social reposta a cada interação aceita (T2).</summary>
+    public const int SocialPerInteraction = 15;
+
+    /// <summary>Diversão reposta a cada interação aceita (T2).</summary>
+    public const int FunPerInteraction = 5;
+
+    /// <summary>Como o outro passa a ver quem puxou conversa de mau humor (T2).</summary>
+    public const float BadMoodCompanyModifier = -5f;
+    public const float BadMoodCompanyHours = 12f;
+
 }
