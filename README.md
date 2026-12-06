@@ -95,16 +95,24 @@ RelationshipSystem.sln
 │   └── CameraRigCalculator.cs           # follow suave, look-ahead da mira, zoom ortográfico
 ├── tests/MovementSystem.Tests/          # xUnit
 │
+├── src/NeedsSystem.Core/               # necessidades (D13): fome, energia, higiene, diversão, social
+│   ├── NeedsTracker.cs                  # decai por hora, satisfaz, humor, aviso de nível crítico
+│   └── NeedsThresholds.cs               # limites e queda por hora
+├── tests/NeedsSystem.Tests/             # xUnit
+│
 ├── src/WorldSimulation.Core/            # INTEGRAÇÃO: o mundo jogável (relógio + fachada dos núcleos)
 │   ├── WorldClock.cs                    # minutos de jogo → hora, 3 normalizações/dia, meia-noite
-│   ├── GameWorld.cs                     # amarra matriz+resolver+wants&fears, domicílios+ticks+mercado
+│   ├── GameWorld.cs                     # amarra relacionamentos, economia+mercado e necessidades
+│   ├── GameModeMachine.cs               # modo único do jogo (D40)
+│   ├── WorldStateSerializer.cs          # save do mundo em JSON versionado (D41)
 │   ├── DemoWorldFactory.cs              # mundo de demonstração (Jogador, Alice, Bruno)
-│   └── WorldThresholds.cs               # horários de normalização, hora inicial
+│   └── WorldThresholds.cs               # horários de normalização, custos das necessidades
 ├── tests/WorldSimulation.Tests/         # xUnit
-└── godot/                               # protótipo Godot 4.6 (build 2D + mundo 3D integrado)
+└── godot/                               # Godot 4.6 .NET
     ├── src/movement/                    # PlayerController3D + IsoCameraRig
     ├── src/game/                        # GameManager, Npc3D, InteractionMenu, GameHud, BuildController3D
-    └── scenes/World3D.tscn              # mundo jogável integrado (rodar com F6)
+    ├── scenes/World3D.tscn              # CENA PRINCIPAL (D42): mundo jogável integrado — rode com F5
+    └── scenes/Main.tscn                 # protótipo 2D do modo construção
 ```
 
 ## Movimentação 3D (Project Zomboid)
@@ -131,9 +139,13 @@ com resultado tipado; presente pago; log de eventos narrado), e a cena
 abre o menu de interações sociais), HUD com relógio/caixa/aspiração,
 modo construção 3D (**B**, reutilizando `PlacementGrid`/`Footprint` do
 núcleo 2D — objetos colocados têm colisão real) e o painel de moedas
-(**M**) que pausa o jogador e injeta o calendário do save no mundo.
-Arquitetura, tabela de conexões e passo a passo de teste em
-[`docs/integracao-mundo-design.md`](docs/integracao-mundo-design.md).
+(**M**). Um único modo de jogo (D40) decide quem detém o input, e menus
+e construção pausam o tempo. Necessidades (D13) decaem por hora, com
+ações de comer/descansar/banho nas teclas 1/2/3, e o mundo inteiro é
+salvo em `user://world_save.json` (D41). Desde a D42 esta é a cena
+principal do projeto. Arquitetura, tabela de conexões e passo a passo de
+teste em [`docs/integracao-mundo-design.md`](docs/integracao-mundo-design.md);
+decisões em [`docs/decisoes.md`](docs/decisoes.md).
 
 ## Módulo de Economia
 

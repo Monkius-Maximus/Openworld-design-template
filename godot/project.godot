@@ -1,12 +1,12 @@
 ; Engine configuration file.
-; Godot 4.6 / .NET 8. Cell construction mode prototype.
+; Godot 4.6 / .NET 8. Cena canônica: World3D (D42); Main.tscn é o protótipo 2D do modo construção.
 
 config_version=5
 
 [application]
 
 config/name="Openworld Build Mode"
-run/main_scene="res://scenes/Main.tscn"
+run/main_scene="res://scenes/World3D.tscn"
 config/features=PackedStringArray("4.6", "C#", "Forward Plus")
 
 [dotnet]
