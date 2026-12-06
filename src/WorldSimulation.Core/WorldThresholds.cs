@@ -18,4 +18,24 @@ public static class WorldThresholds
 
     /// <summary>Caixa inicial do domicílio vizinho no mundo de demonstração.</summary>
     public const int DemoNeighborFunds = 800;
+
+    // ---- necessidades no mundo (D13) ----
+
+    /// <summary>Social ganho por quem participa de uma interação aceita (os dois lados).</summary>
+    public const float SocialPerAcceptedInteraction = 15f;
+
+    /// <summary>Diversão ganha por quem toma a iniciativa de uma interação aceita.</summary>
+    public const float FunPerAcceptedInteraction = 5f;
+
+    /// <summary>Preço de uma refeição, em $Money, debitado do caixa do domicílio.</summary>
+    public const int MealCost = 15;
+
+    /// <summary>Fome recuperada por refeição.</summary>
+    public const float MealHunger = 50f;
+
+    /// <summary>Energia recuperada por descanso.</summary>
+    public const float RestEnergy = 40f;
+
+    /// <summary>Higiene recuperada por banho.</summary>
+    public const float WashHygiene = 45f;
 }

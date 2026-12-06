@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using BuildSystem.Movement;
 using EconomySystem.Core.Market;
 using Godot;
+using NeedsSystem.Core;
 using WorldSimulation.Core;
 
 namespace BuildSystem.Game;
@@ -66,6 +67,7 @@ public partial class GameManager : Node
 
         Hud.Log("Mundo iniciado: aproxime-se de um vizinho e pressione F.");
         Hud.Log("B constrói, M abre o mercado, botão direito mira. Menus e construção pausam o tempo.");
+        Hud.Log("Necessidades: 1 come, 2 descansa, 3 toma banho.");
     }
 
     public override void _Process(double delta)
@@ -84,6 +86,7 @@ public partial class GameManager : Node
         {
             _statusTimer = 0;
             Hud.SetStatus(BuildStatusText());
+            Hud.SetNeeds(BuildNeedsText());
         }
     }
 
@@ -110,6 +113,50 @@ public partial class GameManager : Node
             Menu.Open(_nearest);
             GetViewport().SetInputAsHandled();
         }
+        else if (Modes.CanAct && TryNeedAction(@event, out InteractionOutcome outcome))
+        {
+            Hud.Log(outcome.Message);
+            Hud.SetNeeds(BuildNeedsText());
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    /// <summary>Teclas 1/2/3: comer, descansar, tomar banho (D13).</summary>
+    private bool TryNeedAction(InputEvent @event, out InteractionOutcome outcome)
+    {
+        const string player = DemoWorldFactory.PlayerId;
+        if (@event.IsActionPressed("need_eat"))
+            outcome = World.Eat(player);
+        else if (@event.IsActionPressed("need_rest"))
+            outcome = World.Rest(player);
+        else if (@event.IsActionPressed("need_wash"))
+            outcome = World.Wash(player);
+        else
+        {
+            outcome = default;
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>Barras em ASCII (a fonte padrão nem sempre tem glifos de bloco).</summary>
+    private string BuildNeedsText()
+    {
+        const string player = DemoWorldFactory.PlayerId;
+        if (!World.Needs.IsTracked(player))
+            return string.Empty;
+
+        var parts = new List<string>();
+        foreach (NeedKind kind in NeedInfo.All)
+        {
+            float value = World.Needs.Get(player, kind);
+            int filled = (int)Math.Round(value / 10f);
+            string bar = new string('#', filled) + new string('-', 10 - filled);
+            string alert = World.Needs.IsCritical(player, kind) ? "!" : string.Empty;
+            parts.Add($"{NeedInfo.DisplayName(kind)} [{bar}]{alert}");
+        }
+        return string.Join("  ", parts) +
+               $"   |   Humor {World.Needs.Mood(player)}   (1 comer {MarketRules.BaseCurrencySymbol}{WorldThresholds.MealCost} · 2 descansar · 3 banho)";
     }
 
     /// <summary>

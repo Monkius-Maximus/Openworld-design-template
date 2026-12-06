@@ -19,6 +19,10 @@ public partial class GameHud : Control
 
     private readonly Queue<string> _log = new();
 
+    // Linha das necessidades (D13): criada em código logo abaixo do status,
+    // para não exigir edição da cena.
+    private Label _needsLabel = null!;
+
     public override void _Ready()
     {
         if (StatusLabel is null) throw new InvalidOperationException($"{nameof(GameHud)} requires {nameof(StatusLabel)}.");
@@ -28,9 +32,27 @@ public partial class GameHud : Control
         StatusLabel.Text = string.Empty;
         PromptLabel.Text = string.Empty;
         LogLabel.Text = string.Empty;
+
+        _needsLabel = new Label { Text = string.Empty };
+        Node parent = StatusLabel.GetParent();
+        if (parent is Container)
+        {
+            // Num contêiner (VBox etc.) basta entrar logo depois do status.
+            parent.AddChild(_needsLabel);
+            parent.MoveChild(_needsLabel, StatusLabel.GetIndex() + 1);
+        }
+        else
+        {
+            // Posicionamento livre: logo abaixo do status.
+            parent.AddChild(_needsLabel);
+            _needsLabel.Position = StatusLabel.Position + new Vector2(0f, StatusLabel.Size.Y + 4f);
+        }
     }
 
     public void SetStatus(string text) => StatusLabel.Text = text;
+
+    /// <summary>Mostra as necessidades do jogador (texto pronto, montado pelo GameManager).</summary>
+    public void SetNeeds(string text) => _needsLabel.Text = text;
 
     public void SetPrompt(string text) => PromptLabel.Text = text;
 
