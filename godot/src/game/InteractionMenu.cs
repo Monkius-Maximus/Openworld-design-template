@@ -93,10 +93,19 @@ public partial class InteractionMenu : PanelContainer
         Visible = true;
     }
 
+    /// <summary>
+    /// Disparado quando o menu fecha (botão ou Esc). Evento C# puro — o
+    /// GameManager o usa para devolver a máquina de modos a Exploring (D40).
+    /// </summary>
+    public event Action? Closed;
+
     public void Close()
     {
+        bool wasOpen = Visible;
         Visible = false;
         _target = null;
+        if (wasOpen)
+            Closed?.Invoke();
     }
 
     public override void _UnhandledInput(InputEvent @event)

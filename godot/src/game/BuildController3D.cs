@@ -23,8 +23,14 @@ public partial class BuildController3D : Node
 
     public bool BuildModeActive { get; private set; }
 
-    /// <summary>Desligado pelo GameManager enquanto menus estão abertos.</summary>
+    /// <summary>
+    /// Se a construção aceita cliques/rotação/demolição. Com a máquina de modos
+    /// (D40) o GameManager liga isto só no modo Build.
+    /// </summary>
     public bool InputEnabled { get; set; } = true;
+
+    /// <summary>Se false, a tecla B é ignorada aqui (quem alterna é a máquina de modos).</summary>
+    public bool HandlesToggleInput { get; set; } = true;
 
     private sealed record BuildItem(string Id, string DisplayName, Vector2I Footprint, Color Color, float Height);
 
@@ -88,16 +94,13 @@ public partial class BuildController3D : Node
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (!InputEnabled)
-            return;
-
-        if (@event.IsActionPressed("build_toggle"))
+        if (HandlesToggleInput && InputEnabled && @event.IsActionPressed("build_toggle"))
         {
             SetBuildMode(!BuildModeActive);
             return;
         }
 
-        if (!BuildModeActive)
+        if (!InputEnabled || !BuildModeActive)
             return;
 
         if (@event.IsActionPressed("build_rotate"))
@@ -134,7 +137,8 @@ public partial class BuildController3D : Node
         UpdateCursor();
     }
 
-    private void SetBuildMode(bool on)
+    /// <summary>Liga/desliga o modo construção (paleta, cursor e seleção).</summary>
+    public void SetBuildMode(bool on)
     {
         BuildModeActive = on;
         Palette.Visible = on;

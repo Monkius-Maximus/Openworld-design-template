@@ -10,9 +10,14 @@ namespace BuildSystem.Game;
 /// <summary>
 /// Maestro da cena 3D: dono do <see cref="GameWorld"/> (montado pelo
 /// DemoWorldFactory sobre o mercado carregado pelo MarketController), avança
-/// o relógio do mundo a partir do delta real, decide quem detém o input
-/// (jogador × menus × modo construção — único dono de
-/// <c>Player.ControlEnabled</c>) e alimenta o HUD com status, prompt e log.
+/// o relógio do mundo a partir do delta real e alimenta o HUD com status,
+/// prompt e log.
+/// <para>
+/// Quem detém o input é a <see cref="GameModeMachine"/> (D40): as teclas M, B
+/// e F viram pedidos de transição, e cada troca de modo aplica de uma vez o
+/// painel, a construção, o controle do jogador e a pausa do relógio. Nenhuma
+/// combinação de flags é recalculada por frame.
+/// </para>
 /// Deve ser o ÚLTIMO nó da cena, para que os _Ready dos demais já tenham rodado.
 /// </summary>
 public partial class GameManager : Node
@@ -27,6 +32,9 @@ public partial class GameManager : Node
     [Export] public float GameMinutesPerRealSecond { get; set; } = 2f;
 
     public GameWorld World { get; private set; } = null!;
+
+    /// <summary>Modo atual do jogo (D40). Fonte única de quem detém o input.</summary>
+    public GameModeMachine Modes { get; } = new();
 
     private readonly List<Npc3D> _npcs = new();
     private Npc3D? _nearest;
@@ -44,27 +52,30 @@ public partial class GameManager : Node
         World.EventLogged += message => Hud.Log(message);
         Menu.Bind(World);
 
+        // A máquina de modos assume as teclas M e B (antes cada controlador
+        // alternava o próprio estado) e o fechamento do menu volta a Exploring.
+        MarketController.HandlesToggleInput = false;
+        Build.HandlesToggleInput = false;
+        Menu.Closed += () => Modes.Exit(GameMode.Dialogue);
+        Modes.ModeChanged += (_, _) => ApplyMode();
+        ApplyMode();
+
         foreach (Node node in GetTree().GetNodesInGroup(Npc3D.GroupName))
             if (node is Npc3D npc)
                 _npcs.Add(npc);
 
         Hud.Log("Mundo iniciado: aproxime-se de um vizinho e pressione F.");
-        Hud.Log("B constrói, M abre o mercado, botão direito mira.");
+        Hud.Log("B constrói, M abre o mercado, botão direito mira. Menus e construção pausam o tempo.");
     }
 
     public override void _Process(double delta)
     {
-        World.AdvanceMinutes((float)delta * GameMinutesPerRealSecond);
+        if (Modes.ClockRunning)
+            World.AdvanceMinutes((float)delta * GameMinutesPerRealSecond);
 
-        _nearest = FindNearestNpcInRange();
+        _nearest = Modes.CanAct ? FindNearestNpcInRange() : null;
 
-        // Um único dono do input: menus abertos pausam jogador E construção;
-        // o modo construção pausa só o jogador (a câmera continua livre).
-        bool uiOpen = Menu.Visible || MarketController.Panel.Visible;
-        Build.InputEnabled = !uiOpen;
-        Player.ControlEnabled = !uiOpen && !Build.BuildModeActive;
-
-        Hud.SetPrompt(!uiOpen && !Build.BuildModeActive && _nearest is not null
+        Hud.SetPrompt(_nearest is not null
             ? $"[F] Interagir com {_nearest.DisplayName}"
             : string.Empty);
 
@@ -78,16 +89,57 @@ public partial class GameManager : Node
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event.IsActionPressed("interact")
-            && _nearest is not null
-            && !Menu.Visible
-            && !MarketController.Panel.Visible
-            && !Build.BuildModeActive)
+        if (@event.IsActionPressed("market_toggle"))
+        {
+            Modes.Toggle(GameMode.Market);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (@event.IsActionPressed("build_toggle"))
+        {
+            Modes.Toggle(GameMode.Build);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (@event.IsActionPressed("ui_cancel") && Modes.Current is GameMode.Market or GameMode.Build)
+        {
+            // Esc volta a explorar; o menu de conversa trata o próprio Esc.
+            Modes.TryEnter(GameMode.Exploring);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (@event.IsActionPressed("interact") && _nearest is not null && Modes.TryEnter(GameMode.Dialogue))
         {
             Menu.Open(_nearest);
             GetViewport().SetInputAsHandled();
         }
     }
+
+    /// <summary>
+    /// Aplica o modo atual a todos os controladores de uma vez. Só mexe no que
+    /// mudou, para não reconstruir o painel ou a paleta à toa.
+    /// </summary>
+    private void ApplyMode()
+    {
+        bool market = Modes.Current == GameMode.Market;
+        if (MarketController.Panel.Visible != market)
+            MarketController.SetPanelOpen(market);
+
+        bool build = Modes.Current == GameMode.Build;
+        if (Build.BuildModeActive != build)
+            Build.SetBuildMode(build);
+        Build.InputEnabled = Modes.BuildInputEnabled;
+
+        if (Modes.Current != GameMode.Dialogue && Menu.Visible)
+            Menu.Close();
+
+        Player.ControlEnabled = Modes.PlayerControlEnabled;
+    }
+
+    private static string ModeLabel(GameMode mode) => mode switch
+    {
+        GameMode.Dialogue => "Conversa (pausado)",
+        GameMode.Market => "Mercado (pausado)",
+        GameMode.Build => "Construção (pausado)",
+        _ => "Explorando",
+    };
 
     private Npc3D? FindNearestNpcInRange()
     {
@@ -116,6 +168,7 @@ public partial class GameManager : Node
         return $"Dia {calendar.CurrentDay} ({GameWorld.DayName(calendar.DayOfWeek)}) " +
                $"{World.Clock.HourOfDay:00}:{World.Clock.MinuteOfHour:00}   |   " +
                $"{MarketRules.BaseCurrencySymbol}{home?.Funds.Balance ?? 0}   |   " +
-               $"Aspiração {meter.Score:0}";
+               $"Aspiração {meter.Score:0}   |   " +
+               ModeLabel(Modes.Current);
     }
 }
