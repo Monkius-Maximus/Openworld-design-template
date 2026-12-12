@@ -105,6 +105,13 @@ RelationshipSystem.sln
 │   └── WellbeingThresholds.cs           # limiares, ritmos por hora/dia e pesos do humor
 ├── tests/WellbeingSystem.Tests/         # xUnit
 │
+├── src/SkillSystem.Core/                # habilidades (D42): 7 do TS2 + Jardinagem (puro, sem deps)
+│   ├── Skill.cs                         # nomes iguais aos requisitos das carreiras
+│   ├── CharacterSkills.cs               # pontos → nível 0..10, mapa de requisitos
+│   ├── SkillTracker.cs                  # store + Practice (fator de aprendizado) + LeveledUp
+│   └── SkillThresholds.cs               # curva 10·L·(L+1), 10 pontos/hora
+├── tests/SkillSystem.Tests/             # xUnit
+│
 ├── src/WorldSimulation.Core/            # INTEGRAÇÃO: o mundo jogável (relógio + fachada dos núcleos)
 │   ├── WorldClock.cs                    # minutos de jogo → hora, 3 normalizações/dia, meia-noite
 │   ├── GameWorld.cs                     # amarra matriz+resolver+wants&fears, domicílios+ticks+mercado, bem-estar, promoção

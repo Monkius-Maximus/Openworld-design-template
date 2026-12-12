@@ -104,6 +104,24 @@ public sealed class WellbeingTracker
     }
 
     /// <summary>
+    /// Gasta uma necessidade por uma atividade (estudar cansa, malhar esgota).
+    /// Dispara <see cref="NeedCritical"/> se cruzar o limiar. Personagem não
+    /// registrado é ignorado.
+    /// </summary>
+    public void Consume(string characterId, Need need, int amount)
+    {
+        if (amount < 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), amount, "amount must be >= 0");
+        if (!TryGet(characterId, out var w))
+            return;
+
+        int before = w[need];
+        w.Adjust(need, -amount);
+        if (before >= WellbeingThresholds.CriticalNeed && w[need] < WellbeingThresholds.CriticalNeed)
+            NeedCritical?.Invoke(w.CharacterId, need);
+    }
+
+    /// <summary>
     /// Fim do dia: um dia confortável recupera saúde; um dia de necessidades
     /// negligenciadas a desgasta.
     /// </summary>

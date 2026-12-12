@@ -261,6 +261,35 @@ com ela, o MVP de necessidades previsto na **D13**.
 
 ---
 
+## D42 — Habilidades · Vigente
+
+Dá produtor à última entrada das promoções que ainda vinha do chamador (ver D41, item 6).
+
+1. **Núcleo próprio e puro.** `src/SkillSystem.Core` (`SkillTracker`, `CharacterSkills`), sem
+   dependências, como o bem-estar. Pela D27, é motor genérico (copiável).
+2. **Oito habilidades**: as sete do TS2 base (Cooking, Mechanical, Charisma, Body, Logic,
+   Creativity, Cleaning) e Gardening, do Seasons. Os nomes do enum são os mesmos de
+   `CareerLevel.RequiredSkills`, então a carreira lê o mapa direto
+   (`CharacterSkills.AsRequirementMap`), sem tabela de tradução.
+3. **Curva do TS2**: alcançar o nível `L` custa `10 × L × (L + 1)` pontos acumulados; uma hora
+   de prática rende 10 pontos. Nível 1 = 2 h, nível 5 = 30 h, nível 10 = 110 h.
+4. **Praticar leva tempo e cansa** (`GameWorld.Practice`): cada hora avança o relógio do mundo,
+   gasta energia (Body gasta mais) e diversão. De mau humor, aprende-se pela metade.
+5. **Freelance treina e rende** (`GameWorld.Freelance`): cada atividade usa uma habilidade
+   (`GameWorld.FreelanceSkills`), exige o nível mínimo dela, leva 2 h que contam como prática e
+   só então tenta vender. O mapa atividade→habilidade fica no mundo, porque a economia não pode
+   depender do núcleo de habilidades.
+6. **Promoção sem parâmetro de habilidades**: `GameWorld.TryPromote(personagem)` lê o
+   `SkillTracker`. `TrainForPromotion` treina a primeira habilidade exigida pelo próximo nível
+   em que o personagem ainda está abaixo.
+7. **No Godot**: T treina 1 h para a próxima promoção, P pede a promoção; o HUD mostra o que
+   treinar.
+
+- Fontes: `src/SkillSystem.Core/*`, `src/WorldSimulation.Core/GameWorld.cs`,
+  `godot/src/game/GameManager.cs`, `godot/project.godot`.
+
+---
+
 ## Decisões não numeradas já no repositório
 
 Continuam valendo onde estão; este registro não as duplica.

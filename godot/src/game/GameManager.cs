@@ -50,6 +50,7 @@ public partial class GameManager : Node
 
         Hud.Log("Mundo iniciado: aproxime-se de um vizinho e pressione F.");
         Hud.Log("B constrói, M abre o mercado, botão direito mira.");
+        Hud.Log("T treina para a próxima promoção (1h), P pede promoção.");
     }
 
     public override void _Process(double delta)
@@ -86,6 +87,21 @@ public partial class GameManager : Node
         {
             Menu.Open(_nearest);
             GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        // Carreira: T treina 1h a habilidade que falta para a próxima promoção
+        // (avança o relógio); P pede a promoção. Só fora de menus e construção.
+        bool free = !Menu.Visible && !MarketController.Panel.Visible && !Build.BuildModeActive;
+        if (free && @event.IsActionPressed("skill_train"))
+        {
+            Hud.Log(World.TrainForPromotion(DemoWorldFactory.PlayerId).Message);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (free && @event.IsActionPressed("career_promote"))
+        {
+            Hud.Log(World.TryPromote(DemoWorldFactory.PlayerId).Message);
+            GetViewport().SetInputAsHandled();
         }
     }
 
@@ -115,10 +131,13 @@ public partial class GameManager : Node
         string wellbeing = World.Wellbeing.TryGet(DemoWorldFactory.PlayerId, out var self)
             ? $"   |   Humor {self.Mood}   Saúde {self.Health}"
             : string.Empty;
+        string training = World.NextPromotionSkill(DemoWorldFactory.PlayerId) is { } skill
+            ? $"   |   Treinar: {GameWorld.SkillName(skill)} {World.Skills.LevelOf(DemoWorldFactory.PlayerId, skill)}"
+            : string.Empty;
 
         return $"Dia {calendar.CurrentDay} ({GameWorld.DayName(calendar.DayOfWeek)}) " +
                $"{World.Clock.HourOfDay:00}:{World.Clock.MinuteOfHour:00}   |   " +
                $"{MarketRules.BaseCurrencySymbol}{home?.Funds.Balance ?? 0}   |   " +
-               $"Aspiração {meter.Score:0}" + wellbeing;
+               $"Aspiração {meter.Score:0}" + wellbeing + training;
     }
 }

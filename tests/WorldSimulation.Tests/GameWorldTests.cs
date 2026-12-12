@@ -217,8 +217,15 @@ public class GameWorldTests
         var log = new List<string>();
         world.EventLogged += log.Add;
 
-        // Nível 2 de Entregas exige Body 2 e humor 20 (o humor inicial é 90).
-        var outcome = world.TryPromote("p", new Dictionary<string, int> { ["Body"] = 2 });
+        // Nível 2 de Entregas exige Body 2 e humor 20. Sem treino, barrado.
+        Assert.False(world.TryPromote("p").Accepted);
+
+        // Body 2 = 60 pontos = 6 horas de prática.
+        Assert.Equal(SkillSystem.Core.Skill.Body, world.NextPromotionSkill("p"));
+        world.TrainForPromotion("p", hours: 6);
+        Assert.Null(world.NextPromotionSkill("p"));
+
+        var outcome = world.TryPromote("p");
 
         Assert.True(outcome.Accepted);
         Assert.Equal(2, home.Careers["p"].CurrentLevel);
@@ -230,9 +237,67 @@ public class GameWorldTests
     {
         var world = DemoWorldFactory.Create();
 
-        var outcome = world.TryPromote(DemoWorldFactory.AliceId, new Dictionary<string, int>());
+        var outcome = world.TryPromote(DemoWorldFactory.AliceId);
 
         Assert.False(outcome.Performed);
+        Assert.False(world.TrainForPromotion(DemoWorldFactory.AliceId).Performed);
+    }
+
+    // ---- Habilidades ----
+
+    private static (GameWorld World, Household Home) SoloWorld()
+    {
+        var world = new GameWorld();
+        var home = new Household { Id = "casa", Funds = new HouseholdFunds(500) };
+        world.AddHousehold(home);
+        world.AddCharacter(Person("p"), "casa", autonomous: false);
+        return (world, home);
+    }
+
+    [Fact]
+    public void Practice_takes_time_costs_energy_and_logs_level_up()
+    {
+        var (world, _) = SoloWorld();
+        var log = new List<string>();
+        world.EventLogged += log.Add;
+        int hourBefore = world.Clock.HourOfDay;
+
+        var outcome = world.Practice("p", SkillSystem.Core.Skill.Logic, hours: 2);
+
+        Assert.True(outcome.Accepted);
+        Assert.Equal(1, world.Skills.LevelOf("p", SkillSystem.Core.Skill.Logic)); // 20 pontos
+        Assert.Equal(hourBefore + 2, world.Clock.HourOfDay);
+        // energia: 90 − 2×(3 do relógio + 2 da prática) = 80
+        Assert.Equal(80, world.Wellbeing.Get("p")[WellbeingSystem.Core.Need.Energy]);
+        Assert.Contains(log, m => m.Contains("nível 1 em Lógica"));
+    }
+
+    [Fact]
+    public void Bad_mood_halves_learning()
+    {
+        var (world, _) = SoloWorld();
+        world.AdvanceMinutes(22 * 60); // humor ≈ 26
+        Assert.True(world.Wellbeing.IsInBadMood("p"));
+
+        world.Practice("p", SkillSystem.Core.Skill.Logic, hours: 1);
+
+        Assert.Equal(5, world.Skills.Get("p").PointsIn(SkillSystem.Core.Skill.Logic));
+    }
+
+    [Fact]
+    public void Freelance_requires_skill_then_trains_and_pays()
+    {
+        var (world, home) = SoloWorld();
+        var garden = EconomySystem.Core.Economy.IncomeActivityLibrary.SellGardenProduce;
+
+        Assert.False(world.Freelance("p", garden).Performed); // Jardinagem 0 < 1
+
+        world.Practice("p", SkillSystem.Core.Skill.Gardening, hours: 2); // nível 1
+        var outcome = world.Freelance("p", garden);
+
+        Assert.True(outcome.Accepted); // colheita sempre vende
+        Assert.Equal(500 + garden.OnSuccess.Template.Amount, home.Funds.Balance);
+        Assert.Equal(40, world.Skills.Get("p").PointsIn(SkillSystem.Core.Skill.Gardening)); // 2h + 2h
     }
 
     [Fact]

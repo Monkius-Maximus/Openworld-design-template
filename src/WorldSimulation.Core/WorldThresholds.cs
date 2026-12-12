@@ -28,6 +28,19 @@ public static class WorldThresholds
     /// <summary>Diversão reposta a cada interação aceita (T2).</summary>
     public const int FunPerInteraction = 5;
 
+    /// <summary>Energia gasta por hora de prática de uma habilidade (Body gasta mais).</summary>
+    public const int PracticeEnergyPerHour = 2;
+    public const int BodyPracticeEnergyPerHour = 5;
+
+    /// <summary>Diversão gasta por hora de prática (estudar é trabalho).</summary>
+    public const int PracticeFunPerHour = 2;
+
+    /// <summary>Fator de aprendizado de quem pratica de mau humor (aprende pela metade).</summary>
+    public const double BadMoodLearningFactor = 0.5;
+
+    /// <summary>Horas de um trabalho freelance (pintar, colher, consertar…).</summary>
+    public const int FreelanceHours = 2;
+
     /// <summary>Como o outro passa a ver quem puxou conversa de mau humor (T2).</summary>
     public const float BadMoodCompanyModifier = -5f;
     public const float BadMoodCompanyHours = 12f;

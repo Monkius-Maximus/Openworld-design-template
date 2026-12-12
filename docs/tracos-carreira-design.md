@@ -235,9 +235,9 @@ As três decisões que estavam em aberto foram fechadas na **D40** (`docs/deciso
 2. **Aleatoriedade injetável** na ponte: `RelationshipEconomyBridge(matrix, roll)`.
 3. **Convergência de branches**: resolvida — tudo já estava na `main`.
 
-A T2 (Bem-estar) foi implementada em seguida — ver §10. Próximo passo natural:
-**T3 (Reputação)**, ou um produtor de **habilidades**, a última entrada das
-promoções que ainda vem do chamador.
+A T2 (Bem-estar) foi implementada em seguida — ver §10 — e as **habilidades**
+ganharam produtor na D42. Com isso todas as entradas da promoção vêm do mundo.
+Próximo passo: **T3 (Reputação)**.
 
 ---
 
@@ -280,7 +280,7 @@ difícil" e entrega o MVP de necessidades do **D13**. Decisões na **D41**.
 - **Livre-arbítrio custa comida**: cada refeição autônoma debita $M15 do domicílio
   (sem dinheiro, come restos e o log avisa). `AddCharacter(..., autonomous: false)`
   desliga o livre-arbítrio de um personagem.
-- **Promoção no mundo**: `GameWorld.TryPromote(personagem, habilidades)` usa o humor
-  do bem-estar, os amigos da matriz e a rolagem por traço da T1. As habilidades ainda
-  vêm do chamador.
+- **Promoção no mundo**: `GameWorld.TryPromote(personagem)` usa o humor do bem-estar,
+  os amigos da matriz, a rolagem por traço da T1 e, desde a D42, as habilidades do
+  `SkillTracker` (praticar leva tempo e cansa; freelance também treina).
 - **HUD do Godot**: a linha de status mostra humor e saúde do jogador.
