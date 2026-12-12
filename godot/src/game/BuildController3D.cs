@@ -47,6 +47,11 @@ public partial class BuildController3D : Node
         if (ObjectsRoot is null) throw new InvalidOperationException($"{nameof(BuildController3D)} requires {nameof(ObjectsRoot)}.");
         if (Palette is null) throw new InvalidOperationException($"{nameof(BuildController3D)} requires {nameof(Palette)}.");
         if (Catalog is null) throw new InvalidOperationException($"{nameof(BuildController3D)} requires {nameof(Catalog)}.");
+        foreach (Placeable3D item in Catalog)
+        {
+            if (item is null) throw new InvalidOperationException($"{nameof(BuildController3D)} has a null {nameof(Catalog)} entry.");
+            if (item.Scene is null) throw new InvalidOperationException($"Placeable3D '{item.Id}' requires {nameof(Placeable3D.Scene)}.");
+        }
 
         BuildPaletteButtons();
         CreateCursor();

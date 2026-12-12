@@ -11,6 +11,12 @@ namespace BuildSystem.Game;
 /// </summary>
 public partial class PlacedObject3D : StaticBody3D
 {
+    /// <summary>
+    /// Ângulo negativo de propósito: o Footprint gira +X da grade para +Z do mundo
+    /// (célula X→X, Y→Z), e um +90° em Y na Godot leva +X para −Z. Negando, malha
+    /// e células giram no mesmo sentido — importa para modelos com frente e
+    /// footprints não retangulares.
+    /// </summary>
     public void ApplyRotation(PlacementRotation rotation)
-        => RotationDegrees = new Vector3(0f, (int)rotation * 90f, 0f);
+        => RotationDegrees = new Vector3(0f, -(int)rotation * 90f, 0f);
 }

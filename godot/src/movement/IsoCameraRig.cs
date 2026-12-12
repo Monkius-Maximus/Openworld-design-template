@@ -12,8 +12,8 @@ namespace BuildSystem.Movement;
 /// </summary>
 public partial class IsoCameraRig : Node3D
 {
-    [Export] public PlayerController3D? Target { get; set; }
-    [Export] public Camera3D? Camera { get; set; }
+    [Export] public PlayerController3D Target { get; set; } = null!;
+    [Export] public Camera3D Camera { get; set; } = null!;
     [Export] public float FollowSharpness { get; set; } = MovementThresholds.CameraFollowSharpness;
     [Export] public float RotateStepDegrees { get; set; } = 45f;
 
@@ -24,9 +24,13 @@ public partial class IsoCameraRig : Node3D
 
     public override void _Ready()
     {
+        if (Target is null)
+            throw new System.InvalidOperationException($"{nameof(IsoCameraRig)} requires {nameof(Target)}.");
+        if (Camera is null)
+            throw new System.InvalidOperationException($"{nameof(IsoCameraRig)} requires {nameof(Camera)}.");
+
         _targetYaw = Rotation.Y;
-        if (Target is not null)
-            GlobalPosition = Target.GlobalPosition;
+        GlobalPosition = Target.GlobalPosition;
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -50,9 +54,6 @@ public partial class IsoCameraRig : Node3D
         Rotation = new Vector3(0f, yaw, 0f);
         _targetYaw = AimCalculator.WrapAngle(_targetYaw);
 
-        if (Target is null)
-            return;
-
         Vector3 anchor = Target.GlobalPosition;
         if (Target.IsAiming)
         {
@@ -69,8 +70,7 @@ public partial class IsoCameraRig : Node3D
 
     private void ApplyZoom(int steps)
     {
-        if (Camera is not null)
-            Camera.Size = CameraRigCalculator.ApplyZoomSteps(Camera.Size, steps);
+        Camera.Size = CameraRigCalculator.ApplyZoomSteps(Camera.Size, steps);
     }
 
     private static System.Numerics.Vector3 ToSys(Vector3 v) => new(v.X, v.Y, v.Z);

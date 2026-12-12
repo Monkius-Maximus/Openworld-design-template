@@ -17,7 +17,7 @@ public partial class PlayerController3D : CharacterBody3D
     /// </summary>
     public bool ControlEnabled { get; set; } = true;
 
-    [Export] public IsoCameraRig? CameraRig { get; set; }
+    [Export] public IsoCameraRig CameraRig { get; set; } = null!;
 
     /// <summary>Indicador visual do ponto de mira (opcional).</summary>
     [Export] public Node3D? AimMarker { get; set; }
@@ -32,6 +32,12 @@ public partial class PlayerController3D : CharacterBody3D
     public Vector3 AimPoint { get; private set; }
 
     private readonly float _gravity = (float)ProjectSettings.GetSetting("physics/3d/default_gravity").AsDouble();
+
+    public override void _Ready()
+    {
+        if (CameraRig is null)
+            throw new System.InvalidOperationException($"{nameof(PlayerController3D)} requires {nameof(CameraRig)}.");
+    }
 
     public override void _PhysicsProcess(double delta)
     {
@@ -58,7 +64,7 @@ public partial class PlayerController3D : CharacterBody3D
             sprint: Input.IsActionPressed("sprint"),
             aiming: aimHeld);
 
-        float cameraYaw = CameraRig?.YawRadians ?? 0f;
+        float cameraYaw = CameraRig.YawRadians;
         System.Numerics.Vector3 moveDir = MovementCalculator.DirectionFromInput(
             new System.Numerics.Vector2(input.X, input.Y), cameraYaw);
 

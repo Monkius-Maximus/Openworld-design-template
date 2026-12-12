@@ -1,4 +1,4 @@
-[gd_scene load_steps=31 format=3 uid="uid://b0world3dmove"]
+[gd_scene load_steps=35 format=3 uid="uid://b0world3dmove"]
 
 [ext_resource type="Script" path="res://src/movement/PlayerController3D.cs" id="1_ply3d"]
 [ext_resource type="Script" path="res://src/movement/IsoCameraRig.cs" id="2_rig"]
@@ -12,6 +12,7 @@
 [ext_resource type="Resource" path="res://resources/3d/mesa.tres" id="10_mesa"]
 [ext_resource type="Resource" path="res://resources/3d/cadeira.tres" id="11_cadeira"]
 [ext_resource type="Resource" path="res://resources/3d/caixa.tres" id="12_caixa"]
+[ext_resource type="Script" path="res://src/game/Placeable3D.cs" id="13_pl3d"]
 
 [sub_resource type="StandardMaterial3D" id="MatGround"]
 albedo_color = Color(0.36, 0.55, 0.33, 1)
@@ -373,7 +374,7 @@ Panel = NodePath("../UI/CurrencyPanel")
 script = ExtResource("6_bld3d")
 ObjectsRoot = NodePath("../ObjectsRoot")
 Palette = NodePath("../UI/BuildPalette")
-Catalog = Array[Resource]([ExtResource("10_mesa"), ExtResource("11_cadeira"), ExtResource("12_caixa")])
+Catalog = Array[ExtResource("13_pl3d")]([ExtResource("10_mesa"), ExtResource("11_cadeira"), ExtResource("12_caixa")])
 
 [node name="GameManager" type="Node" parent="."]
 script = ExtResource("7_gm")

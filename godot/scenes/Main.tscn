@@ -10,6 +10,7 @@
 [ext_resource type="Resource" path="res://resources/floor_grass.tres" id="6_floor"]
 [ext_resource type="Resource" path="res://resources/obj_table.tres" id="7_table"]
 [ext_resource type="Resource" path="res://resources/obj_chair.tres" id="8_chair"]
+[ext_resource type="Script" path="res://src/Placeable.cs" id="11_pl2d"]
 
 [sub_resource type="CircleShape2D" id="Circle_1"]
 radius = 22.0
@@ -55,7 +56,7 @@ Cursor = NodePath("../Cursor")
 Overlay = NodePath("../Overlay")
 ObjectsRoot = NodePath("../ObjectsRoot")
 Player = NodePath("../Player")
-Catalog = Array[Resource]([ExtResource("6_floor"), ExtResource("7_table"), ExtResource("8_chair")])
+Catalog = Array[ExtResource("11_pl2d")]([ExtResource("6_floor"), ExtResource("7_table"), ExtResource("8_chair")])
 Palette = NodePath("../UI/Palette")
 FloorSourceId = 0
 
