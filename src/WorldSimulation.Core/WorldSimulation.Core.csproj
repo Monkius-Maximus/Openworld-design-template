@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RelationshipSystem.Core\RelationshipSystem.Core.csproj" />
     <ProjectReference Include="..\EconomySystem.Core\EconomySystem.Core.csproj" />
+    <ProjectReference Include="..\NeedsSystem.Core\NeedsSystem.Core.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,4 +1,4 @@
-# Registro de decisões — Openworld (D01–D34, reconstruído)
+# Registro de decisões — Openworld (D01–D34 reconstruídas, D40+ novas)
 
 > **Reconstruído em 18/out/2026.** O log original das decisões D01–D34 foi escrito em conversas
 > e nunca foi commitado; o texto se perdeu. Este arquivo junta o que dá para provar, e só isso.
@@ -190,6 +190,75 @@ Conteúdo do bloco (fonte: `REG`). Não há código de guarda-roupa no repositó
   `TrendVector` global). Só os atributos estruturais e descritivos são autorados por peça.
 - **Cor em espaço LCH/HSL**, para regras de paleta aritméticas.
 - **Glossário**: `WardrobeSelector` é nome canônico.
+
+---
+
+## D40 — Um único modo de jogo · Nova (dez/2026)
+
+O mundo jogável tem **um** modo atual, `GameModeMachine.Current`:
+`Exploring`, `Dialogue`, `Market` ou `Build`. A engine pede transições e lê
+capacidades derivadas; nenhuma combinação de flags é recalculada por frame.
+
+- Regras de transição: de `Exploring` vai-se a qualquer modo; `Build` e `Market`
+  trocam direto; `Dialogue` só começa e termina em `Exploring`.
+- **O relógio do mundo só corre em `Exploring`**: conversa, mercado e construção
+  pausam a simulação, como no The Sims 2.
+- Teclas M, B e F viram pedidos de transição no `GameManager`; Esc sai de
+  `Market`/`Build`. `MarketController` e `BuildController3D` deixam de alternar o
+  próprio estado na cena 3D (`HandlesToggleInput = false`); na cena 2D nada muda.
+- Motivo: `AUD` V5 e risco 3 — as quatro flags admitiam estados híbridos
+  (construção ativa com menu aberto) e o relógio avançava em qualquer modo.
+- Código: `src/WorldSimulation.Core/GameModeMachine.cs`, `godot/src/game/GameManager.cs`.
+- Para o SoccerDreamGame: um "modo partida" entra como mais um valor do enum, com
+  suas regras de transição, em vez de um quinto booleano.
+
+## D41 — Save do mundo em JSON versionado · Nova (dez/2026), resolve a D28
+
+O mundo é salvo num único arquivo, `user://world_save.json`, produzido por
+`WorldStateSerializer` (núcleo puro, sem IO, mesmo padrão do `MarketStateSerializer`).
+
+- **Um arquivo, uma seção por sistema**, com `version` (aceita `1..CurrentVersion`,
+  rejeita versões futuras). O mercado vai embutido no formato do
+  `MarketStateSerializer`.
+- **Estado, não conteúdo**: fichas de personagem, domicílios, carreiras
+  disponíveis e desejos vêm da fábrica do mundo, como os catálogos; o save é
+  aplicado por cima (`WorldSnapshot.ApplyTo`). Ids desconhecidos são ignorados.
+- Persistido: mercado, minuto do dia, relacionamentos (trilhas, atração, flags,
+  modificadores, sentimentos), aspiração e desejos pendentes, necessidades,
+  caixa/carreira/tolerância do repo-man por domicílio, objetos construídos.
+- **Não** persistido: log de eventos, histórico de transações do caixa, modo
+  atual (volta a `Exploring`) e histórico do gráfico do mercado.
+- Gravação: ao fechar a janela, a cada novo dia e a cada construção/demolição,
+  por arquivo temporário + troca. Sem save, a cena herda o `market_state.json`
+  antigo.
+- Alternativa descartada: SQLite (adotado no SoccerDreamGame, ADR-0020 §8). Exigiria
+  pacote NuGet e biblioteca nativa no export do Godot .NET, e o save aqui é
+  pequeno; o JSON pode ser lido e versionado em diff.
+- Código: `src/WorldSimulation.Core/WorldStateSerializer.cs`, `godot/src/game/GameManager.cs`.
+
+## D42 — A trilha 3D é a canônica · Nova (dez/2026), resolve o adendo de D10–D11
+
+`godot/scenes/World3D.tscn` é a cena principal (`godot/project.godot:9`). É onde o
+mundo integrado vive (`PlayerController3D : CharacterBody3D`, `GameManager`).
+
+- A `Main.tscn` 2D (`TileMapLayer` + `CharacterBody2D`) fica no repositório como
+  **protótipo do modo construção**; não recebe mais integração de sistemas.
+- As regras 2D de D10–D11 continuam valendo para quem mexer nesse protótipo.
+- O branch `claude/cell-construction-mode-cjmskr` (2D isométrico, D23–D26) segue
+  não mergeado; se for retomado, entra como protótipo, não como trilha principal.
+
+---
+
+## Atualizações de estado
+
+Mudanças de estado de entradas antigas, registradas aqui para não editar o texto
+delas (regra 2).
+
+| Entrada | Novo estado | Onde |
+|---|---|---|
+| D10–D11, adendo pendente | Resolvido: a trilha 3D é a canônica. | D42 |
+| D13 — MVP de necessidades | Implementado: `src/NeedsSystem.Core` (Fome, Energia, Higiene, Diversão, Social), integrado ao `GameWorld` e ao HUD. | commit "B7 · MVP de necessidades (D13)" |
+| D28 — Formato de save | Resolvido: JSON versionado. | D41 |
 
 ---
 

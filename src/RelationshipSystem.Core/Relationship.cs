@@ -128,6 +128,9 @@ public sealed class Relationship
         }
     }
 
+    /// <summary>Remove todos os sentimentos (para restaurar um save).</summary>
+    public void ClearSentiments() => _sentiments.Clear();
+
     /// <summary>Envelhece sentimentos de curto prazo; remove os expirados.</summary>
     public void DecaySentiments(float hoursPassed)
     {

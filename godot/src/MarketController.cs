@@ -10,6 +10,12 @@ namespace BuildSystem;
 /// <c>user://market_state.json</c> e alterna o painel de moedas pela ação
 /// <c>market_toggle</c> (tecla M). Espelha o estilo do BuildController:
 /// dependências [Export] validadas em _Ready.
+/// <para>
+/// No mundo 3D (D40/D41) o <c>GameManager</c> assume o painel e a
+/// persistência: desliga <see cref="HandlesToggleInput"/>, troca o mercado
+/// pelo do save do mundo (<see cref="UseMarket"/>) e redireciona
+/// <see cref="Save"/> via <see cref="SaveOverride"/>. Na cena 2D nada muda.
+/// </para>
 /// </summary>
 public partial class MarketController : Node
 {
@@ -20,6 +26,30 @@ public partial class MarketController : Node
     private RandomEventGenerator _generator = null!;
 
     public CurrencyMarket Market { get; private set; } = null!;
+
+    /// <summary>Histórico anexado ao mercado (o save do mundo reaproveita o mesmo).</summary>
+    public MarketHistory History => _history;
+
+    /// <summary>Se false, a tecla M é ignorada aqui (quem alterna é a máquina de modos).</summary>
+    public bool HandlesToggleInput { get; set; } = true;
+
+    /// <summary>Se definido, <see cref="Save"/> chama isto em vez de gravar market_state.json.</summary>
+    public Action? SaveOverride { get; set; }
+
+    /// <summary>Abre ou fecha o painel (atualizando-o ao abrir).</summary>
+    public void SetPanelOpen(bool open)
+    {
+        Panel.Visible = open;
+        if (open)
+            Panel.Refresh();
+    }
+
+    /// <summary>Troca o mercado em uso (ex.: o mercado embutido no save do mundo).</summary>
+    public void UseMarket(CurrencyMarket market)
+    {
+        Market = market ?? throw new ArgumentNullException(nameof(market));
+        Panel.Refresh();
+    }
 
     public override void _Ready()
     {
@@ -50,6 +80,12 @@ public partial class MarketController : Node
     /// <summary>Persiste o mercado no arquivo de save do usuário.</summary>
     public void Save()
     {
+        if (SaveOverride is not null)
+        {
+            SaveOverride();
+            return;
+        }
+
         var dir = Path.GetDirectoryName(_savePath);
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
@@ -58,12 +94,8 @@ public partial class MarketController : Node
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event.IsActionPressed("market_toggle"))
-        {
-            Panel.Visible = !Panel.Visible;
-            if (Panel.Visible)
-                Panel.Refresh();
-        }
+        if (HandlesToggleInput && @event.IsActionPressed("market_toggle"))
+            SetPanelOpen(!Panel.Visible);
     }
 
     public override void _Notification(int what)

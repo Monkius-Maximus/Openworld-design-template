@@ -1,6 +1,7 @@
 using EconomySystem.Core;
 using EconomySystem.Core.Integration;
 using EconomySystem.Core.Market;
+using NeedsSystem.Core;
 using RelationshipSystem.Core;
 
 namespace WorldSimulation.Core;
@@ -15,6 +16,7 @@ namespace WorldSimulation.Core;
 public sealed class GameWorld
 {
     private readonly List<Household> _households = new();
+    private readonly List<string> _characterIds = new();
     private readonly Dictionary<string, Household> _homeByMember = new(StringComparer.OrdinalIgnoreCase);
     private readonly RelationshipDecaySystem _decay = new();
     private readonly BillsSystem _bills = new();
@@ -26,11 +28,17 @@ public sealed class GameWorld
     public InteractionResolver Interactions { get; }
     public WantsAndFearsSystem WantsAndFears { get; } = new();
 
+    /// <summary>Necessidades de cada personagem (D13): decaem a cada hora do relógio.</summary>
+    public NeedsTracker Needs { get; } = new();
+
     /// <summary>Mercado v4 (dono do calendário). Injetável para reusar um save.</summary>
     public CurrencyMarket Market { get; }
 
     public WorldClock Clock { get; }
     public IReadOnlyList<Household> Households => _households;
+
+    /// <summary>Ids dos personagens adicionados, em ordem de entrada.</summary>
+    public IReadOnlyList<string> CharacterIds => _characterIds;
 
     /// <summary>Narração legível dos acontecimentos (HUD/console assinam aqui).</summary>
     public event Action<string>? EventLogged;
@@ -50,7 +58,9 @@ public sealed class GameWorld
         Clock = new WorldClock(startHour);
         Clock.NormalizationDue += () => _decay.NormalizationTick(Relationships);
         Clock.DayElapsed += OnDayElapsed;
+        Clock.HourElapsed += _ => Needs.AdvanceHours(1f);
 
+        WireNeeds();
         WireEventLog();
     }
 
@@ -72,6 +82,8 @@ public sealed class GameWorld
     {
         ArgumentNullException.ThrowIfNull(traits);
         Characters.Add(traits);
+        _characterIds.Add(traits.Id);
+        Needs.Track(traits.Id);
 
         if (householdId is null)
             return;
@@ -142,10 +154,80 @@ public sealed class GameWorld
             $"Presente entregue a {NameOf(to)} (-{MarketRules.BaseCurrencySymbol}{SocialCosts.GiftCost}).");
     }
 
+    // ---- necessidades (D13) ----
+
+    /// <summary>
+    /// Refeição: debita <see cref="WorldThresholds.MealCost"/> do caixa do
+    /// domicílio e recupera fome. Sem domicílio ou sem saldo vira Outcome.
+    /// </summary>
+    public InteractionOutcome Eat(string characterId)
+    {
+        if (!Needs.IsTracked(characterId))
+            return InteractionOutcome.Unavailable($"{NameOf(characterId)} não tem necessidades acompanhadas.");
+
+        var home = HouseholdOf(characterId);
+        if (home is null)
+            return InteractionOutcome.Unavailable($"{NameOf(characterId)} não pertence a um domicílio.");
+
+        var meal = new MoneyTransaction
+        {
+            Reason = $"Refeição de {NameOf(characterId)}",
+            Amount = -WorldThresholds.MealCost,
+            Kind = TransactionKind.Purchase,
+            GameDay = Market.Calendar.CurrentDay,
+        };
+        if (!home.Funds.TryWithdraw(meal))
+            return InteractionOutcome.Unavailable(
+                $"Sem dinheiro para comer ({MarketRules.BaseCurrencySymbol}{WorldThresholds.MealCost}).");
+
+        Needs.Satisfy(characterId, NeedKind.Hunger, WorldThresholds.MealHunger);
+        return new InteractionOutcome(true, true,
+            $"{NameOf(characterId)} comeu (-{MarketRules.BaseCurrencySymbol}{WorldThresholds.MealCost}).");
+    }
+
+    /// <summary>Descanso: recupera energia (gratuito).</summary>
+    public InteractionOutcome Rest(string characterId) =>
+        SatisfyFree(characterId, NeedKind.Energy, WorldThresholds.RestEnergy, "descansou");
+
+    /// <summary>Banho: recupera higiene (gratuito).</summary>
+    public InteractionOutcome Wash(string characterId) =>
+        SatisfyFree(characterId, NeedKind.Hygiene, WorldThresholds.WashHygiene, "tomou banho");
+
+    private InteractionOutcome SatisfyFree(string characterId, NeedKind kind, float amount, string verb)
+    {
+        if (!Needs.IsTracked(characterId))
+            return InteractionOutcome.Unavailable($"{NameOf(characterId)} não tem necessidades acompanhadas.");
+
+        Needs.Satisfy(characterId, kind, amount);
+        return new InteractionOutcome(true, true, $"{NameOf(characterId)} {verb}.");
+    }
+
+    /// <summary>Interações aceitas alimentam Social (os dois lados) e Diversão (quem agiu).</summary>
+    private void WireNeeds()
+    {
+        Interactions.InteractionPerformed += (from, to, _, accepted) =>
+        {
+            if (!accepted)
+                return;
+            if (Needs.IsTracked(from))
+            {
+                Needs.Satisfy(from, NeedKind.Social, WorldThresholds.SocialPerAcceptedInteraction);
+                Needs.Satisfy(from, NeedKind.Fun, WorldThresholds.FunPerAcceptedInteraction);
+            }
+            if (Needs.IsTracked(to))
+                Needs.Satisfy(to, NeedKind.Social, WorldThresholds.SocialPerAcceptedInteraction);
+        };
+    }
+
     // ---- narração ----
 
     private void WireEventLog()
     {
+        Needs.BecameCritical += (characterId, kind) =>
+            Log($"{NameOf(characterId)}: {NeedInfo.DisplayName(kind)} crítica!");
+        Needs.Recovered += (characterId, kind) =>
+            Log($"{NameOf(characterId)}: {NeedInfo.DisplayName(kind)} recuperada.");
+
         Interactions.InteractionPerformed += (from, to, def, accepted) =>
             Log($"{NameOf(from)} → {NameOf(to)}: {def.DisplayName} ({(accepted ? "aceita" : "recusada")}).");
         Interactions.FriendshipFormed += rel =>
