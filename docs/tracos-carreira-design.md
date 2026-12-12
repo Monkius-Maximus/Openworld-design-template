@@ -203,7 +203,7 @@ Relationship`; **núcleo de relações livre de dependências**; costura só em
 |------|----------|-----------|
 | **T1** (**implementada** — ver D40 em `decisoes.md`) | `PersonalityTrait`+`Traits`, `CareerTraitCalculator`, rolagem de promoção por traço na ponte, salário modulado (gancho `wageModifier` do tick), evento de dreno | `CharacterRegistry` |
 | **T2** (**implementada** — ver §10 e D41) | **Pilar Bem-estar** (saúde física/mental, [0..100]): consome o `WellbeingDrain`, **produz o `Mood`** hoje solto, e realimenta as interações sociais (bem-estar baixo piora conversas) | T1 |
-| **T3** | **Reputação** pública por personagem: afeta promoção (economia) e como **estranhos** tratam o personagem (relações). Mora no núcleo de character p/ manter a direção da dependência | — |
+| **T3** (**implementada** — ver §11 e D43) | **Reputação** pública por personagem: afeta promoção (economia) e como **estranhos** tratam o personagem (relações). Mora no núcleo de character p/ manter a direção da dependência | — |
 | **T+** | Traços também alimentam `AttractionCalculator`/interações (workaholic é menos disponível socialmente etc.) | núcleo |
 
 O **Bem-estar (T2) é o sink natural** do custo do workaholic: é ele que fecha o
@@ -237,7 +237,8 @@ As três decisões que estavam em aberto foram fechadas na **D40** (`docs/deciso
 
 A T2 (Bem-estar) foi implementada em seguida — ver §10 — e as **habilidades**
 ganharam produtor na D42. Com isso todas as entradas da promoção vêm do mundo.
-Próximo passo: **T3 (Reputação)**.
+A **T3 (Reputação)** veio em seguida — ver §11. Fica a **T+** (traços alimentando
+atração e interações).
 
 ---
 
@@ -284,3 +285,38 @@ difícil" e entrega o MVP de necessidades do **D13**. Decisões na **D41**.
   os amigos da matriz, a rolagem por traço da T1 e, desde a D42, as habilidades do
   `SkillTracker` (praticar leva tempo e cansa; freelance também treina).
 - **HUD do Godot**: a linha de status mostra humor e saúde do jogador.
+
+---
+
+## 11. T3 — Reputação (implementado)
+
+Reputação pública por personagem: o que **todo mundo** ouviu falar de alguém, ao
+contrário do relacionamento, que é de A para B. Decisões na **D43**.
+
+- **Onde**: `ReputationLedger` no núcleo de relações; a economia o lê.
+- **Escala**: [-100, +100], começa em 0, volta 1/dia rumo a 0.
+
+| Faixa | Reputação |
+|---|---|
+| Infame | ≤ −60 |
+| Mal falado | −59 … −20 |
+| Desconhecido | −19 … 19 |
+| Respeitado | 20 … 59 |
+| Admirado | ≥ 60 |
+
+| Fonte | Efeito em quem age |
+|---|---|
+| Elogiar (aceito) | +1 |
+| Presentear (aceito) | +2 |
+| Insultar (aceito) | −4 |
+| Promoção | +5 |
+| Repo-man | −8 para cada morador |
+
+| Efeito | Fórmula |
+|---|---|
+| Primeira impressão de um estranho | modificador `reputação × 0,2` por 72 h, só no 1º contato |
+| Odds de promoção | `+ reputação × 0,002` (±0,20), somado aos traços |
+
+Fecha o laço social da carreira: ser gentil em público ajuda a ser promovido, e ser
+promovido abre portas com estranhos.
+

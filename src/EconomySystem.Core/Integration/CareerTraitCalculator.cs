@@ -63,6 +63,10 @@ public static class CareerTraitCalculator
         return new TraitProfile(odds, wage, drain);
     }
 
+    /// <summary>Bônus de odds de promoção pela reputação pública (T3).</summary>
+    public static double ReputationBonus(int reputation) =>
+        reputation * CareerTraitWeights.ReputationPromotionFactor;
+
     /// <summary>
     /// Odds de promoção depois do gate:
     /// <c>clamp(base + bônus, MinPromotionOdds, MaxPromotionOdds)</c>.

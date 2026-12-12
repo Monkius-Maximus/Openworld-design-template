@@ -23,6 +23,7 @@ public static class InteractionLibrary
     public static readonly InteractionDefinition Compliment = new()
     {
         Id = "Compliment",
+        ReputationDelta = 1, // gentileza pública (T3)
         DisplayName = "Elogiar",
         IsRomantic = false,
         Available = rel => rel.EffectiveDaily >= 20 && !rel.IsFurious,
@@ -56,6 +57,7 @@ public static class InteractionLibrary
     public static readonly InteractionDefinition GiveGift = new()
     {
         Id = "GiveGift",
+        ReputationDelta = 2, // generosidade pública (T3)
         DisplayName = "Dar Presente",
         IsRomantic = false,
         Available = rel => rel.EffectiveDaily > -30,
@@ -83,6 +85,7 @@ public static class InteractionLibrary
     public static readonly InteractionDefinition Insult = new()
     {
         Id = "Insult",
+        ReputationDelta = -4, // grosseria pública (T3)
         DisplayName = "Insultar",
         IsRomantic = false,
         Available = rel => rel.EffectiveDaily > -80, // só se não for ódio total

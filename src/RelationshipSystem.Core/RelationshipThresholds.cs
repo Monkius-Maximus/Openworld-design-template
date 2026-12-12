@@ -76,3 +76,37 @@ public static class SentimentDefaults
     /// <summary>Teto de intensidade acumulada por reforço.</summary>
     public const float MaxIntensity = 5f;
 }
+
+/// <summary>
+/// Reputação pública (fase T3 de <c>docs/tracos-carreira-design.md</c>). Escala
+/// [-100, +100], como os eixos de relacionamento.
+/// </summary>
+public static class ReputationThresholds
+{
+    public const int Min = -100;
+    public const int Max = 100;
+
+    /// <summary>Quanto a reputação volta rumo a 0 por dia (o público esquece).</summary>
+    public const int DailyDecay = 1;
+
+    /// <summary>A partir daqui (para baixo) o personagem é Infame.</summary>
+    public const int Infamous = -60;
+
+    /// <summary>A partir daqui (para baixo) é Mal falado.</summary>
+    public const int Disreputable = -20;
+
+    /// <summary>A partir daqui (para cima) é Respeitado.</summary>
+    public const int Respected = 20;
+
+    /// <summary>A partir daqui (para cima) é Admirado.</summary>
+    public const int Admired = 60;
+
+    /// <summary>
+    /// Primeira impressão de um estranho: reputação × este fator vira um
+    /// modificador temporário (±20 no máximo).
+    /// </summary>
+    public const float StrangerImpressionFactor = 0.2f;
+
+    /// <summary>Quanto dura a primeira impressão, em horas de jogo.</summary>
+    public const float StrangerImpressionHours = 72f;
+}

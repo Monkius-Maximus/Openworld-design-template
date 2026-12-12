@@ -41,6 +41,12 @@ public static class WorldThresholds
     /// <summary>Horas de um trabalho freelance (pintar, colher, consertar…).</summary>
     public const int FreelanceHours = 2;
 
+    /// <summary>Reputação ganha a cada promoção (T3).</summary>
+    public const int PromotionReputation = 5;
+
+    /// <summary>Reputação perdida por cada morador quando o repo-man aparece (T3).</summary>
+    public const int RepoManReputation = -8;
+
     /// <summary>Como o outro passa a ver quem puxou conversa de mau humor (T2).</summary>
     public const float BadMoodCompanyModifier = -5f;
     public const float BadMoodCompanyHours = 12f;

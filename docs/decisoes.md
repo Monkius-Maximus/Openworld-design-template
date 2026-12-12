@@ -290,6 +290,33 @@ Dá produtor à última entrada das promoções que ainda vinha do chamador (ver
 
 ---
 
+## D43 — Reputação (fase T3) · Vigente
+
+Implementa a fase T3 de `docs/tracos-carreira-design.md` (modelo e números na §11 de lá).
+
+1. **Mora no núcleo de relações** (`ReputationLedger`), como o design pedia: a economia lê a
+   reputação para as promoções, e a dependência continua `Economy → Relationship`.
+2. **Escala [-100, +100]**, a dos relacionamentos, com cinco faixas (infame, mal falado,
+   desconhecido, respeitado, admirado). Volta 1 ponto/dia rumo a 0: o público esquece, como o
+   daily esquece sem contato.
+3. **Interações declaram seu peso** em `InteractionDefinition.ReputationDelta` (opcional, padrão
+   0): elogiar +1, presentear +2, insultar −4, para quem inicia, se aceita. É dado da interação,
+   então fica no catálogo, e o `InteractionResolver` continua intocado; quem aplica é o mundo.
+4. **Outras fontes no mundo**: promoção +5; repo-man −8 para cada morador.
+5. **Estranhos**: no primeiro contato (direção do relacionamento ainda inexistente), cada um
+   forma uma "Primeira impressão" do outro = reputação × 0,2, um modificador de 72 h que some
+   conforme se conhecem. Reputação 0 não gera modificador.
+6. **Promoção**: `ReputationBonus = reputação × 0,002` (±0,20) soma às odds da T1, por um
+   parâmetro opcional do overload de `EvaluatePromotion`; sem ele, nada muda.
+7. **Narração e HUD**: só mudanças de faixa vão para o log; o HUD mostra valor e faixa.
+
+- Fontes: `src/RelationshipSystem.Core/{ReputationLedger,RelationshipThresholds,InteractionDefinition}.cs`,
+  `src/RelationshipSystem.Core/Interactions/InteractionLibrary.cs`,
+  `src/EconomySystem.Core/Integration/{CareerTraitCalculator,CareerTraitWeights,RelationshipEconomyBridge}.cs`,
+  `src/WorldSimulation.Core/GameWorld.cs`.
+
+---
+
 ## Decisões não numeradas já no repositório
 
 Continuam valendo onde estão; este registro não as duplica.

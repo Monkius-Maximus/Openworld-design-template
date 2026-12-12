@@ -65,10 +65,12 @@ public sealed class RelationshipEconomyBridge
     /// Promoção com traços (fase T1): o gate do TS2 (habilidades + amigos + humor
     /// do próximo nível) continua obrigatório; atendido, a promoção é ROLADA com
     /// odds moduladas pelos traços do personagem. Personagem sem traços ou não
-    /// registrado rola com a chance-base. Retorna true se foi promovido.
+    /// registrado rola com a chance-base. <paramref name="reputation"/> (opcional, T3)
+    /// soma o bônus da reputação pública às odds. Retorna true se foi promovido.
     /// </summary>
     public bool EvaluatePromotion(CareerResolver resolver, CareerState state,
-        IReadOnlyDictionary<string, int> skills, int mood, CharacterRegistry characters)
+        IReadOnlyDictionary<string, int> skills, int mood, CharacterRegistry characters,
+        ReputationLedger? reputation = null)
     {
         ArgumentNullException.ThrowIfNull(resolver);
         ArgumentNullException.ThrowIfNull(state);
@@ -79,7 +81,14 @@ public sealed class RelationshipEconomyBridge
         if (!state.EligibleForPromotion(ctx))
             return false; // gate do TS2: sem ele, não rola
 
-        double odds = CareerTraitCalculator.PromotionOdds(ProfileOf(state.CharacterId, characters));
+        var profile = ProfileOf(state.CharacterId, characters);
+        if (reputation is not null) // T3: a fama pública pesa na decisão do chefe
+            profile = profile with
+            {
+                PromotionOddsBonus = profile.PromotionOddsBonus
+                    + CareerTraitCalculator.ReputationBonus(reputation.ScoreOf(state.CharacterId)),
+            };
+        double odds = CareerTraitCalculator.PromotionOdds(profile);
         return _roll() < odds && resolver.TryPromote(state, ctx);
     }
 

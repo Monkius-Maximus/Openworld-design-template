@@ -43,4 +43,10 @@ public sealed class InteractionDefinition
 
     /// <summary>Efeitos se rejeita.</summary>
     public required InteractionEffect OnReject { get; init; }
+
+    /// <summary>
+    /// Efeito na reputação pública de quem INICIA, quando a interação é aceita
+    /// (fase T3). Opcional; o padrão 0 deixa a interação neutra para o público.
+    /// </summary>
+    public int ReputationDelta { get; init; }
 }

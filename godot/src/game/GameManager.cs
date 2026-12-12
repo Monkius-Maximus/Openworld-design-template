@@ -131,6 +131,8 @@ public partial class GameManager : Node
         string wellbeing = World.Wellbeing.TryGet(DemoWorldFactory.PlayerId, out var self)
             ? $"   |   Humor {self.Mood}   Saúde {self.Health}"
             : string.Empty;
+        string reputation = $"   |   Reputação {World.Reputation.ScoreOf(DemoWorldFactory.PlayerId)} " +
+                            $"({GameWorld.TierName(World.Reputation.TierOf(DemoWorldFactory.PlayerId))})";
         string training = World.NextPromotionSkill(DemoWorldFactory.PlayerId) is { } skill
             ? $"   |   Treinar: {GameWorld.SkillName(skill)} {World.Skills.LevelOf(DemoWorldFactory.PlayerId, skill)}"
             : string.Empty;
@@ -138,6 +140,6 @@ public partial class GameManager : Node
         return $"Dia {calendar.CurrentDay} ({GameWorld.DayName(calendar.DayOfWeek)}) " +
                $"{World.Clock.HourOfDay:00}:{World.Clock.MinuteOfHour:00}   |   " +
                $"{MarketRules.BaseCurrencySymbol}{home?.Funds.Balance ?? 0}   |   " +
-               $"Aspiração {meter.Score:0}" + wellbeing + training;
+               $"Aspiração {meter.Score:0}" + wellbeing + reputation + training;
     }
 }

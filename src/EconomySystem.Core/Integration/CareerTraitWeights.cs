@@ -25,6 +25,12 @@ public static class CareerTraitWeights
     // Multiplicadores de salário (multiplicados entre si; 1.0 = neutro).
     public const decimal CharismaticWageModifier = 1.05m;
 
+    /// <summary>
+    /// Reputação → odds de promoção (T3): cada ponto de reputação soma isto
+    /// (reputação 100 → +0,20; −100 → −0,20).
+    /// </summary>
+    public const double ReputationPromotionFactor = 0.002;
+
     // Dreno de bem-estar por dia de trabalho (somados; negativo = recuperação).
     public const int AmbitiousWellbeingDrain = 1;
     public const int WorkaholicWellbeingDrain = 3;

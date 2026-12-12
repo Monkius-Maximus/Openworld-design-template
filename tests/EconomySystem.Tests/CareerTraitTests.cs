@@ -165,6 +165,35 @@ public class CareerTraitTests
     }
 
     [Fact]
+    public void Reputation_tips_a_borderline_roll()
+    {
+        // roll 0.55, sem traços: base 0.50 barra; reputação +50 → 0.60 promove.
+        var (m1, famous) = EligibleForLevelTwo("alice");
+        var (m2, notorious) = EligibleForLevelTwo("alice");
+        var good = new ReputationLedger();
+        good.Adjust("alice", 50, "fama");
+        var bad = new ReputationLedger();
+        bad.Adjust("alice", -50, "escândalo");
+
+        new RelationshipEconomyBridge(m1, roll: () => 0.55).EvaluatePromotion(new CareerResolver(),
+            famous, CharismaOne, 40, Registry(Character("alice")), good);
+        new RelationshipEconomyBridge(m2, roll: () => 0.55).EvaluatePromotion(new CareerResolver(),
+            notorious, CharismaOne, 40, Registry(Character("alice")), bad);
+
+        Assert.Equal(2, famous.CurrentLevel);
+        Assert.Equal(1, notorious.CurrentLevel);
+    }
+
+    [Theory]
+    [InlineData(100, 0.2)]
+    [InlineData(-100, -0.2)]
+    [InlineData(0, 0.0)]
+    public void Reputation_bonus_is_linear(int reputation, double bonus)
+    {
+        Assert.Equal(bonus, CareerTraitCalculator.ReputationBonus(reputation), 6);
+    }
+
+    [Fact]
     public void Old_overload_stays_a_pure_gate()
     {
         var (matrix, state) = EligibleForLevelTwo("alice");

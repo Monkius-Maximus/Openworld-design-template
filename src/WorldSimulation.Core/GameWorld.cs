@@ -39,6 +39,9 @@ public sealed class GameWorld
     /// <summary>Habilidades: produtor das habilidades exigidas pelas promoções.</summary>
     public SkillTracker Skills { get; } = new();
 
+    /// <summary>Reputação pública (T3): o que todo mundo ouviu falar de cada personagem.</summary>
+    public ReputationLedger Reputation { get; } = new();
+
     /// <summary>Mercado v4 (dono do calendário). Injetável para reusar um save.</summary>
     public CurrencyMarket Market { get; }
 
@@ -74,6 +77,7 @@ public sealed class GameWorld
         Clock.HourElapsed += _ => Wellbeing.HourTick();
 
         WireWellbeing();
+        WireReputation();
         WireEventLog();
     }
 
@@ -127,6 +131,7 @@ public sealed class GameWorld
         _economyTick.DailyTick(_households, Market);
         _decay.DailyTick(Relationships);
         Wellbeing.DailyTick();
+        Reputation.DailyDecay();
         Log($"— Dia {Market.Calendar.CurrentDay} ({DayName(Market.Calendar.DayOfWeek)}) começou —");
     }
 
@@ -149,7 +154,7 @@ public sealed class GameWorld
             ? own.AsRequirementMap()
             : new Dictionary<string, int>();
         int mood = Wellbeing.MoodOf(characterId);
-        bool promoted = _careerBridge.EvaluatePromotion(_careers, career, skills, mood, Characters);
+        bool promoted = _careerBridge.EvaluatePromotion(_careers, career, skills, mood, Characters, Reputation);
         return new InteractionOutcome(true, promoted, promoted
             ? $"{NameOf(characterId)} foi promovido a {career.Title}!"
             : $"{NameOf(characterId)} não foi promovido desta vez (humor {mood}).");
@@ -268,6 +273,7 @@ public sealed class GameWorld
     public InteractionOutcome Perform(string from, string to, InteractionDefinition def, string? topic = null)
     {
         ArgumentNullException.ThrowIfNull(def);
+        MeetIfStrangers(from, to);
 
         var rel = Relationships.Get(from, to);
         if (!def.Available(rel))
@@ -291,6 +297,7 @@ public sealed class GameWorld
             return InteractionOutcome.Unavailable($"{NameOf(from)} não pertence a um domicílio.");
 
         var def = RelationshipSystem.Core.Interactions.InteractionLibrary.GiveGift;
+        MeetIfStrangers(from, to);
         var rel = Relationships.Get(from, to);
         if (!def.Available(rel))
             return InteractionOutcome.Unavailable(
@@ -361,6 +368,64 @@ public sealed class GameWorld
         };
     }
 
+    // ---- reputação (T3) ----
+
+    /// <summary>Nome do modificador de primeira impressão entre estranhos.</summary>
+    public const string FirstImpressionModifierName = "Primeira impressão";
+
+    private void WireReputation()
+    {
+        // Quem inicia uma interação aceita ganha (ou perde) fama: elogiar e
+        // presentear constroem reputação; insultar a destrói.
+        Interactions.InteractionPerformed += (from, _, def, accepted) =>
+        {
+            if (accepted && !string.IsNullOrWhiteSpace(from))
+                Reputation.Adjust(from, def.ReputationDelta, def.DisplayName);
+        };
+
+        _careers.Promoted += (characterId, level) =>
+            Reputation.Adjust(characterId, WorldThresholds.PromotionReputation, $"Promoção a {level.Title}");
+
+        _bills.RepoManDispatched += householdId =>
+        {
+            var home = _households.FirstOrDefault(
+                h => string.Equals(h.Id, householdId, StringComparison.OrdinalIgnoreCase));
+            foreach (var member in home?.MemberIds ?? new List<string>())
+                Reputation.Adjust(member, WorldThresholds.RepoManReputation, "O repo-man levou bens");
+        };
+    }
+
+    /// <summary>
+    /// Estranhos se encontram: cada um forma uma primeira impressão do outro a
+    /// partir da reputação dele — um modificador temporário que some conforme
+    /// se conhecem. Só no primeiro contato (direção ainda inexistente).
+    /// </summary>
+    private void MeetIfStrangers(string a, string b)
+    {
+        Impress(observer: a, subject: b);
+        Impress(observer: b, subject: a);
+    }
+
+    private void Impress(string observer, string subject)
+    {
+        if (string.IsNullOrWhiteSpace(observer) || string.IsNullOrWhiteSpace(subject)
+            || string.Equals(observer, subject, StringComparison.OrdinalIgnoreCase)
+            || Relationships.TryGet(observer, subject, out _))
+            return;
+
+        var rel = Relationships.Get(observer, subject);
+        float impression = ReputationLedger.StrangerImpression(Reputation.ScoreOf(subject));
+        if (impression != 0f)
+        {
+            rel.AddModifier(new RelationshipModifier
+            {
+                Name = FirstImpressionModifierName,
+                Value = impression,
+                RemainingHours = ReputationThresholds.StrangerImpressionHours,
+            });
+        }
+    }
+
     // ---- narração ----
 
     private void WireEventLog()
@@ -399,6 +464,10 @@ public sealed class GameWorld
             Log($"{NameOf(characterId)} foi promovido a {level.Title} " +
                 $"({MarketRules.BaseCurrencySymbol}{level.DailyWage}/dia).");
 
+        Reputation.TierChanged += (characterId, _, tier) =>
+            Log($"{NameOf(characterId)} agora é {TierName(tier)} " +
+                $"(reputação {Reputation.ScoreOf(characterId)}).");
+
         Skills.LeveledUp += (characterId, skill, level) =>
             Log($"{NameOf(characterId)} alcançou o nível {level} em {SkillName(skill)}.");
         _income.Earned += (householdId, tx) =>
@@ -419,6 +488,15 @@ public sealed class GameWorld
 
     private string NameOf(string id) =>
         Characters.TryGet(id, out var traits) ? traits.Name : id;
+
+    public static string TierName(ReputationTier tier) => tier switch
+    {
+        ReputationTier.Infamous => "infame",
+        ReputationTier.Disreputable => "mal falado",
+        ReputationTier.Respected => "respeitado",
+        ReputationTier.Admired => "admirado",
+        _ => "desconhecido",
+    };
 
     public static string SkillName(Skill skill) => skill switch
     {

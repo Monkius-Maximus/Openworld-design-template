@@ -300,6 +300,82 @@ public class GameWorldTests
         Assert.Equal(40, world.Skills.Get("p").PointsIn(SkillSystem.Core.Skill.Gardening)); // 2h + 2h
     }
 
+    // ---- Reputação (T3) ----
+
+    [Fact]
+    public void Accepted_interactions_move_the_initiators_reputation()
+    {
+        var world = DemoWorldFactory.Create();
+
+        world.Perform(DemoWorldFactory.PlayerId, DemoWorldFactory.BrunoId, InteractionLibrary.Insult);
+        Assert.Equal(InteractionLibrary.Insult.ReputationDelta, world.Reputation.ScoreOf(DemoWorldFactory.PlayerId));
+
+        world.GiveGift(DemoWorldFactory.PlayerId, DemoWorldFactory.AliceId);
+        Assert.Equal(InteractionLibrary.Insult.ReputationDelta + InteractionLibrary.GiveGift.ReputationDelta,
+            world.Reputation.ScoreOf(DemoWorldFactory.PlayerId));
+        Assert.Equal(0, world.Reputation.ScoreOf(DemoWorldFactory.BrunoId)); // quem recebe não muda
+    }
+
+    [Fact]
+    public void Strangers_form_a_first_impression_from_reputation_once()
+    {
+        var world = new GameWorld();
+        world.AddCharacter(Person("famoso"));
+        world.AddCharacter(Person("novato"));
+        world.Reputation.Adjust("famoso", 50, "fama");
+
+        world.Perform("famoso", "novato", InteractionLibrary.Talk);
+        world.Perform("famoso", "novato", InteractionLibrary.Talk); // já se conhecem
+
+        var novatoSeesFamoso = world.Relationships.Get("novato", "famoso");
+        var impression = Assert.Single(novatoSeesFamoso.Modifiers, m => m.Name == GameWorld.FirstImpressionModifierName);
+        Assert.Equal(10f, impression.Value, 3); // 50 × 0,2
+        Assert.DoesNotContain(world.Relationships.Get("famoso", "novato").Modifiers,
+            m => m.Name == GameWorld.FirstImpressionModifierName); // novato tem reputação 0
+    }
+
+    [Fact]
+    public void Promotion_builds_reputation()
+    {
+        var world = new GameWorld(roll: () => 0.0);
+        var home = new Household { Id = "casa", Funds = new HouseholdFunds(500) };
+        world.AddHousehold(home);
+        world.AddCharacter(Person("p"), "casa", autonomous: false);
+        home.Careers["p"] = new CareerState { CharacterId = "p", Career = CareerLibrary.GigCourier };
+        world.TrainForPromotion("p", hours: 6);
+
+        Assert.True(world.TryPromote("p").Accepted);
+
+        Assert.Equal(WorldThresholds.PromotionReputation, world.Reputation.ScoreOf("p"));
+    }
+
+    [Fact]
+    public void Repo_man_hurts_the_household_reputation()
+    {
+        var world = new GameWorld();
+        var home = new Household { Id = "casa", Funds = new HouseholdFunds(0) };
+        home.Inventory.Add(new OwnedObject { Id = "tv", PurchasePrice = 10_000 });
+        world.AddHousehold(home);
+        world.AddCharacter(Person("p"), "casa", autonomous: false);
+
+        world.AdvanceMinutes(9 * OneDay); // contas sem pagar → repo-man
+
+        Assert.True(world.Reputation.ScoreOf("p") < 0);
+    }
+
+    [Fact]
+    public void Reputation_tier_change_is_narrated()
+    {
+        var world = new GameWorld();
+        world.AddCharacter(Person("p"));
+        var log = new List<string>();
+        world.EventLogged += log.Add;
+
+        world.Reputation.Adjust("p", 25, "fama");
+
+        Assert.Contains(log, m => m.Contains("agora é respeitado"));
+    }
+
     [Fact]
     public void Ambitious_player_logs_workday_wellbeing_drain()
     {

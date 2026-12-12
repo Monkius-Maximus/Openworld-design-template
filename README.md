@@ -42,6 +42,7 @@ RelationshipSystem.sln
 ├── src/RelationshipSystem.Core/         # biblioteca principal
 │   ├── CharacterTraits.cs               # Zodiac, Aspiration, Personality, TurnOns/Off, Tags, Interests
 │   ├── PersonalityTrait.cs              # traços discretos (Ambitious, Workaholic…) — T1
+│   ├── ReputationLedger.cs              # reputação pública [-100,100], faixas, decaimento — T3
 │   ├── RelationshipValue.cs             # Daily/Lifetime (uma trilha) + clamp, normalize, decay
 │   ├── RelationshipModifier.cs          # modificador nomeado e temporário
 │   ├── Sentiment.cs                     # sentimento persistente direcional (TS4)
